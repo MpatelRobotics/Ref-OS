@@ -5,7 +5,7 @@ export function mergeDivisions(saved = [], discovered = []) {
   for (const source of discovered) {
     const old = rows.get(Number(source.id));
     rows.set(Number(source.id), {...old, ...source,
-      ...(source.name && (!old?.name || !genericDivisionName(source.name)) ? {name:source.name,customName:false} : old?.name ? {name:old.name,customName:old.customName} : {}),
+      ...(source.name && (!old?.name || (!old.customName && !genericDivisionName(source.name))) ? {name:source.name,customName:false} : old?.name ? {name:old.name,customName:old.customName} : {}),
       ...(old?.fieldNames ? {fieldNames: old.fieldNames, fieldCount: old.fieldCount} : {}),
     });
   }
@@ -30,7 +30,7 @@ export function validateDivisions(rows) {
     return {...row, id, name, customName:true, fieldCount, fieldNames};
   });
 }
-// A synced schedule is authoritative; custom names are only a fallback.
+// Display overrides survive schedule refreshes; stored match field identities stay unchanged.
 export function divisionFieldNames(division, scheduled = []) {
-  return scheduled.length ? {} : {...(division?.fieldNames || {})};
+  return {...(division?.fieldNames || {})};
 }

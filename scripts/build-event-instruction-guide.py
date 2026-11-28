@@ -51,7 +51,7 @@ def block(title,body):story.extend([para(title,'h2'),para(body)])
 def footer(c,doc):
  c.setStrokeColor(HexColor('#dce2ed'));c.line(48,748,564,748)
  c.setFont('Strong',9);c.setFillColor(navy);c.drawString(48,759,'REF-OS  /  EVENT INSTRUCTION GUIDE')
- c.setFont('Body',8);c.setFillColor(muted);c.drawString(48,29,'Updated November 26, 2026  |  ref-os.fyi');c.drawRightString(564,29,str(doc.page))
+ c.setFont('Body',8);c.setFillColor(muted);c.drawString(48,29,'Updated November 28, 2026  |  ref-os.fyi');c.drawRightString(564,29,str(doc.page))
 # Cover and navigation reference.
 svg=(ROOT/'public/refos-logo.svg').read_text(encoding='utf-8')
 m=re.search(r'data:image/[^;]+;base64,([^"\s]+)',svg)
@@ -77,7 +77,7 @@ for i,t in enumerate([
 'Keep the connector running and monitor its status. Check the event, division and League session on another volunteer device.'
 ],1):story.append(para(f'{i}.  {t}','step'))
 story.append(para('VEX sync reads published internet data; the TM connector reads the local event server. A normal browser alone is not a native TM connector. Do not share the TM API key with the volunteer crew.','note'))
-block('Custom names and sync','Configure division and field display names in Event Setup & Settings. Descriptive synced division names take priority; generic names keep the saved custom name. Imported schedules determine available match fields. Check mappings before syncing; numeric division IDs do not need to match.')
+block('Custom names and sync','Configure division and field display names in Event Setup & Settings. Saved custom division and field display names take priority and survive sync and app updates. Imported schedules determine available match fields. Check mappings before syncing; numeric division IDs do not need to match.')
 section(4,contents[3]);article('matches');article('iq-workflows')
 section(5,contents[4]);article('violation');article('field')
 block('Rules and the official manual','Open Rules to search rule codes and descriptions. Follow Official VEX game manuals to manuals.vex.com for the full criteria, exceptions and rulings. Quick descriptions and automated counts are aids, not official decisions.')

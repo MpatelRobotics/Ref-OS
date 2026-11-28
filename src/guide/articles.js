@@ -179,7 +179,7 @@ add("setup", "Admin", "Event Setup, divisions and field names", ADMIN,
   "Before importing schedules or correcting event details.",
   ["Open Settings → Event Command Center → Event Setup & Management → Event Setup & Settings.", "Review the competition program, event name, country, state or region and timezone. Saved location determines the event directory group.", "In Divisions & fields, select a division, edit its name, choose the number of fields and name each field. Use Add division when needed.", "Switch between divisions to configure each one. Division names allow up to 500 characters; field names must be distinct within their division.", "Review the program’s match-count and elimination options, then select Save Settings. Verify the division selector and match field labels."],
   "Division IDs stay stable when names change. Settings are shared across the event.",
-  "Descriptive VEX or TM division names override custom names; generic names such as Default preserve the custom name. Synced schedules determine field names and counts when available. Setup does not create an official schedule.",
+  "Custom division and field display names remain saved across app updates and VEX or TM sync. Synced schedules determine available match fields and counts. Setup does not create an official schedule.",
   ["settings", "vex-live-sync", "tm"],
   "");
 add("settings", "Admin", "Event identity, branding and picture requirements", ADMIN,
