@@ -53,7 +53,10 @@ Deno.serve(async (request) => {
     // Creation always checks the developer secret before any code can be stored.
     const secret = String(Deno.env.get("REFOS_SUPER_ADMIN_CODE") || "").trim().toUpperCase();
     const valid = CODE_RE.test(submitted) && CODE_RE.test(secret) && await sameSecret(submitted, secret);
+    const njSecret = String(Deno.env.get("REFOS_NJ_DEVELOPER_CODE") || "").trim().toUpperCase();
+    const validNJ = CODE_RE.test(submitted) && CODE_RE.test(njSecret) && await sameSecret(submitted,njSecret);
     if (body.action === "create") {
+      if(validNJ)return json({ok:false,error:"Open an existing New Jersey event to use this code."},403);
       if (!CODE_RE.test(secret)) return json({ok:false,error:"Event creation is temporarily unavailable."},503);
       const name = String(body.name || "").trim();
       const format = String(body.format || "tournament");
@@ -79,22 +82,26 @@ Deno.serve(async (request) => {
     if (locked) return json({ ok: false, reason: "locked" });
 
     if (body.action === "setup_admin") {
-      if (!CODE_RE.test(submitted) || valid) return json({ok:false,error:"Choose a new event admin code in number-letter-number-number format."},400);
+      if (!CODE_RE.test(submitted) || valid || validNJ) return json({ok:false,error:"Choose a new event admin code in number-letter-number-number format."},400);
       const {error} = await serviceClient.rpc("complete_initial_admin_setup", {p_event:eventId,p_user:userId,p_code:submitted});
       if (error) return json({ok:false,error:error.message},409);
       return json({ok:true});
     }
 
+    const {data:njAllowed,error:njError}=validNJ ? await serviceClient.rpc("refos_nj_event",{p_event:eventId}) : {data:false,error:null};
+    if(njError)throw njError;
+    if(validNJ&&!njAllowed){await serviceClient.rpc("refos_access_attempt",{p_event:eventId,p_user:userId,p_ok:false});return json({ok:false,reason:"invalid"});}
+    if(valid)await serviceClient.rpc("clear_nj_developer_scope",{p_user:userId});
     // Restore is separate from login: verify either credential without granting membership.
     if (body.action === "restore") {
-      const { data: result, error: restoreError } = valid
+      const { data: result, error: restoreError } = (valid || validNJ)
         ? await serviceClient.rpc("restore_refos_event_as_developer", { p_event: eventId, p_user: userId })
         : await userClient.rpc("restore_refos_event", { p_event: eventId, p_admin_credential: submitted });
       if (restoreError) throw restoreError;
       return json({ ok: result === "restored" || result === "active", result });
     }
 
-    if (!valid) {
+    if (!valid && !validNJ) {
       const { data: outcome, error: attemptError } = await serviceClient.rpc("refos_access_attempt", { p_event: eventId, p_user: userId, p_ok: false });
       if (attemptError) throw attemptError;
       return json({ ok: false, reason: outcome === "locked" ? "locked" : "invalid" });
@@ -103,7 +110,7 @@ Deno.serve(async (request) => {
     // Existing lifecycle: archived events refuse sign-ins, and nothing here restores them.
     if (event.archived_at) return json({ ok: false, reason: "archived" });
 
-    const { error: claimError } = await serviceClient.rpc("claim_developer_event_access", { p_event: eventId, p_user: userId });
+    const { error: claimError } = await serviceClient.rpc(validNJ ? "claim_nj_developer_access" : "claim_developer_event_access", { p_event: eventId, p_user: userId });
     if (claimError) {
       if (/archived/i.test(String(claimError.message || ""))) return json({ ok: false, reason: "archived" });
       throw claimError;

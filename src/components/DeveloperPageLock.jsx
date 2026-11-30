@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
+import {eventDirectoryLocation} from '../eventStateGroups.js';
 import { claimEventAccess } from '../api';
 import { developerPasskey, passkeysSupported } from '../developerPasskey';
 
 export default function DeveloperPageLock({ events, onUnlock }) {
-  const event = events.find(row => !row.archivedAt)?.id || '';
+  const event = (events.find(row=>!row.archivedAt && ['NJ','New Jersey'].includes(eventDirectoryLocation(row).state)) || events.find(row => !row.archivedAt))?.id || '';
   const [code, setCode] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const usePasskey = async register => {
     if(busy)return;setBusy(true);setError('');
@@ -13,7 +14,7 @@ export default function DeveloperPageLock({ events, onUnlock }) {
   };
   return <form className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 space-y-3" onSubmit={async e => {
     e.preventDefault(); if (busy) return; setBusy(true); setError('');
-    try { const access = await claimEventAccess(event, code); if (!access.developer || access.serverRole !== 'admin') throw Error(); setCode(''); onUnlock(); }
+    try { const access = await claimEventAccess(event, code); if (!access.developer || access.serverRole !== 'admin') throw Error(); setCode(''); onUnlock(access.developer); }
     catch { setCode(''); setError('Developer access could not be verified. Check your code and connection.'); }
     finally { setBusy(false); }
   }}>

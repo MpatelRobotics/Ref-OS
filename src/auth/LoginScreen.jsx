@@ -79,7 +79,7 @@ function LoginScreenForm({ eventId, eventName, branding = null, onUnlock, onChoo
     try {
       const result = await api.claimEventAccess(eventId, credential);
       // result.developer comes from the server-side Developer check, never from this screen.
-      onUnlock(result.role, result.isAdmin, result.serverRole, credential, result.developer === true);
+      onUnlock(result.role, result.isAdmin, result.serverRole, credential, result.developer || false);
     } catch (e) {
       setCode("");
       setErr(e?.message?.includes("Invalid event credential") ? "Incorrect event credential." : (e.message || "Could not sign in."));

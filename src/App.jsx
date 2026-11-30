@@ -754,7 +754,7 @@ const VERIFIED_ACCESS_PREFIX = "refosVerifiedAccess:";
 const VERIFIED_ACCESS_MAX_AGE = 18 * 60 * 60 * 1000;
 function rememberVerifiedAccess(eventId, access) {
   try {
-    if (access?.role) localStorage.setItem(VERIFIED_ACCESS_PREFIX + eventId, JSON.stringify({ role: access.role, developer: !!access.developer, userId: access.userId || null, at: Date.now() }));
+    if (access?.role) localStorage.setItem(VERIFIED_ACCESS_PREFIX + eventId, JSON.stringify({ role: access.role, developer: access.developer || false, userId: access.userId || null, at: Date.now() }));
     else localStorage.removeItem(VERIFIED_ACCESS_PREFIX + eventId);
   } catch {}
 }
@@ -845,9 +845,8 @@ export default function App() {
   const [meName, setMeName] = useState(() => readIdentity(activeEventId).nickname || "");
   const [meFullName, setMeFullName] = useState(() => readIdentity(activeEventId).fullName || "");
   const [mePhone, setMePhone] = useState(() => readIdentity(activeEventId).phone || "");
-  // A Developer sign-in always uses the fixed developer identity and never reads or overwrites
-  // the volunteer profile saved on this device.
-  const who = isDemoEvent(activeEventId) ? DEMO_IDENTITY : developer ? DEVELOPER_IDENTITY : { nickname: meName, fullName: meFullName, phone: mePhone };
+  // Full developer access uses its fixed identity. NJ-scoped access uses a personal event profile.
+  const who = isDemoEvent(activeEventId) ? DEMO_IDENTITY : developer === true ? DEVELOPER_IDENTITY : { nickname: meName, fullName: meFullName, phone: mePhone };
   const [event, setEvent] = useState(null);
   const [loadErr, setLoadErr] = useState(false);
   const [eventLoadAttempt,setEventLoadAttempt]=useState(0);
@@ -989,7 +988,7 @@ export default function App() {
         }
         const serverRole = access?.role || null;
         if (!live) return;
-        setDeveloper(!!access?.developer && serverRole === "admin");
+        setDeveloper(serverRole === "admin" ? access?.developer || false : false);
         if (serverRole) {
           const roleText = String(serverRole || "").trim().toLowerCase();
           const uiRole = serverRole === "admin" ? "ref" : roleText.includes("inspection") ? "inspection" : roleText.includes("judge") ? "judge" : roleText.includes("emcee") ? "emcee" : "ref";
@@ -1031,7 +1030,7 @@ export default function App() {
       setIdentityChecked(false);
       return;
     }
-    if(developer||isDemoEvent(activeEventId)){
+    if(developer===true||isDemoEvent(activeEventId)){
       setIdentityChecked(true);
       return;
     }
@@ -1106,13 +1105,14 @@ export default function App() {
     clearDeviceLock(activeEventId);
     setDeviceLock(null);
     setLockNotice("");
-    setDeveloper(!!developerSession && serverRole === "admin");
+    setDeveloper(serverRole === "admin" ? developerSession || false : false);
+    if(developerSession === "NJ"){setMeName("");setMeFullName("");setMePhone("");}
     setRole(uiRole);
     setUnlocked(true);
   };
 
   const saveIdentity = async ({ nickname, fullName, phone = "" }) => {
-    if (developer) return; // the Developer identity is fixed
+    if (developer === true) return; // Full developer identity is fixed; NJ users create their own profile.
     const cleanNickname = String(nickname || "").trim();
     const cleanFullName = String(fullName || "").trim();
     if (activeEventId === EVENT_ID) {
@@ -1187,7 +1187,7 @@ export default function App() {
       setArchivedNoticeId(activeEventId);
       return { ok: false };
     }
-    const serverKey = check.status === "valid" && check.developer === true && check.role === "admin" ? "developer" : deviceLockRoleKey(check.role);
+    const serverKey = check.status === "valid" && !!check.developer && check.role === "admin" ? "developer" : deviceLockRoleKey(check.role);
     if (check.status !== "valid" || serverKey !== record.role) {
       // Revoked, reset, expired, or a different role: forget it completely and require a code.
       clearAllDeviceLocks();
@@ -1200,7 +1200,7 @@ export default function App() {
       setLockNotice("This device's previous sign-in is no longer valid. Enter an access code to continue.");
       return { ok: false };
     }
-    unlock(check.role, check.role === "admin", check.role, "", serverKey === "developer");
+    unlock(check.role, check.role === "admin", check.role, "", check.developer || false);
     return { ok: true };
   };
 
@@ -1241,7 +1241,7 @@ export default function App() {
       await chooseAnotherEvent();
     }} />;
   if (!identityChecked) return <FullPage>Checking volunteer profile…</FullPage>;
-  if (!isDemoEvent(activeEventId) && !developer && (!meName || !meFullName)) return <NameScreen onIdentity={saveIdentity} />;
+  if (!isDemoEvent(activeEventId) && developer !== true && (!meName || !meFullName)) return <NameScreen onIdentity={saveIdentity} />;
   if (loadErr) return (
     <FullPage>
       <div className="max-w-sm">
@@ -1428,7 +1428,7 @@ const EventSelector = ({ events, loading, error, onChoose, onCreated, onReload, 
   const [deletedIds, setDeletedIds] = useState(() => new Set());
   const [archivedNotice, setArchivedNotice] = useState("");
   const activeEvents = events.filter((ev) => !ev.archivedAt && !deletedIds.has(ev.id) && !isDemoEvent(ev.id) && ev.id !== RETIRED_IQ_DEMO_ID);
-  const selectorEvents = developerPage ? events.filter(ev => !deletedIds.has(ev.id)) : activeEvents;
+  const selectorEvents = developerPage ? events.filter(ev => !deletedIds.has(ev.id) && (developerSession.scope !== "NJ" || ["NJ","New Jersey"].includes(eventDirectoryLocation(ev).state))) : activeEvents;
   const programs = ["iq", "v5", "vexu"].map(program => ({
     program,
     groups: groupEventsByState(selectorEvents.filter(event => (event.competitionProgram || "v5") === program)),
@@ -1581,10 +1581,12 @@ const EventSelector = ({ events, loading, error, onChoose, onCreated, onReload, 
       {developerPage && <>
       <a href="/" className="inline-flex items-center min-h-[44px] mb-3 font-semibold text-slate-600 dark:text-slate-300">Back to main page</a>
       <button type="button" disabled={developerSession.signingOut} onClick={async()=>{await developerSession.signOut();setLiveActivityOpen(false);setUniversalFeedbackOpen(false);}} className="mb-4 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-4 py-3 font-semibold disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800">{developerSession.signingOut?"Signing out...":"Sign Out"}</button>
+      {developerSession.scope !== "NJ" && <>
       <DeveloperAccessManager onLock={lockDeveloperPage}/>
       <DeveloperTestEvents onOpen={onChoose} onDeleted={cleanUpDeletedEventPhotos}/>
       {liveActivityOpen ? <DeveloperLiveActivity isDeveloper events={events} onClose={()=>setLiveActivityOpen(false)}/> : <button type="button" onClick={()=>setLiveActivityOpen(true)} className="w-full min-h-[44px] mb-4 rounded-xl border border-sky-300 bg-white dark:bg-slate-800 p-3 font-semibold">Live user activity · Developer only</button>}
       {universalFeedbackOpen ? <UniversalFeedback isDeveloper events={events} onClose={()=>setUniversalFeedbackOpen(false)}/> : <button type="button" onClick={()=>setUniversalFeedbackOpen(true)} className="w-full min-h-[44px] mb-4 rounded-xl border border-sky-300 bg-white dark:bg-slate-800 p-3 font-semibold">Universal Feedback · Developer only</button>}
+      </>}
       </>}
       {!universalFeedbackOpen && <>
       {notice && view === "active" && (
@@ -2127,7 +2129,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
   // is an Admin that the server marked as signed in through the Developer path.
   const myRole = isInspection ? "Inspection" : isEmcee ? "Emcee" : isJudge ? "Judge Advisor" : adminUnlocked ? (isDeveloper ? "Developer" : "Admin") : "Referee";
   // The Developer identity is fixed, so its profile editor never opens.
-  const openIdentityEditor = () => { if (!isDeveloper) setShowIdentity(true); };
+  const openIdentityEditor = () => { if (isDeveloper !== true) setShowIdentity(true); };
 
   const openCommandCenterTool = (openTool) => {
     setShowCommandCenter(false);
@@ -2224,14 +2226,14 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
     if (!ready || !currentUserId || !meName || !meFullName) return;
     const profile = {
       // A Developer sign-in keeps ONE directory entry (fixed key) instead of one per session.
-      userId: isDeveloper ? "refos-developer" : currentUserId,
+      userId: isDeveloper === true ? "refos-developer" : currentUserId,
       nickname: meName.trim(),
       fullName: meFullName.trim(),
       role: myRole,
       phone: String(mePhone || "").trim(),
     };
     const signature = JSON.stringify(profile);
-    const storageKey = `refosVolunteerContactSynced:${eventId}:${isDeveloper ? "refos-developer" : currentUserId}`;
+    const storageKey = `refosVolunteerContactSynced:${eventId}:${isDeveloper === true ? "refos-developer" : currentUserId}`;
     try { if (localStorage.getItem(storageKey) === signature) return; } catch {}
     let cancelled = false;
     api.addFieldLog(eventId, { kind: "volunteer_contact", note: signature, by: meName })

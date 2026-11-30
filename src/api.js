@@ -144,7 +144,7 @@ export async function claimEventAccess(eventId, credential) {
     // refusal there looks exactly like any other wrong code.
     if (!/Invalid event credential/i.test(String(error.message || ""))) throw error;
     const developer = await claimDeveloperAccess(eventId, credential);
-    if (developer === "ok") return { role: "ref", serverRole: "admin", isAdmin: true, developer: true };
+    if (developer === "ok") { const access=await getMyEventAccessChecked(eventId); return { role: "ref", serverRole: "admin", isAdmin: true, developer: access?.developer || false }; }
     if (developer === "locked") throw new Error("Too many incorrect codes. Wait a few minutes and try again.");
     if (developer === "archived") throw new Error("This event has been archived");
     throw error;
@@ -174,12 +174,13 @@ async function claimDeveloperAccess(eventId, credential) {
 // Works before refos-2-developer-access.sql is installed (developer is then always false).
 async function readMyMembership(eventId, userId) {
   const query = (columns) => supabase.from("event_members").select(columns).eq("event_id", eventId).eq("user_id", userId).maybeSingle();
-  let { data, error } = await query("role,developer");
+  let { data, error } = await query("role,developer,nj_developer");
   if (error && (error.code === "42703" || /developer/i.test(String(error.message || "")))) {
     ({ data, error } = await query("role"));
   }
   if (error) return { error };
-  return { data: data?.role ? { role: data.role, developer: data.developer === true && data.role === "admin" } : null };
+  if(data?.nj_developer){const allowed=await supabase.rpc("refos_nj_event",{p_event:eventId});if(allowed.error)return {error:allowed.error};if(!allowed.data)return {data:null};}
+  return { data: data?.role ? { role: data.role, developer: data.role === "admin" ? (data.nj_developer ? "NJ" : data.developer === true) : false } : null };
 }
 
 export async function getMyEventRole(eventId) {
@@ -287,9 +288,9 @@ export async function hasDeveloperSession() {
   const {data:{session},error:sessionError}=await supabase.auth.getSession();
   if(sessionError)throw sessionError;
   if(!session?.user?.id)return false;
-  const {data,error}=await supabase.from('event_members').select('event_id').eq('user_id',session.user.id).eq('role','admin').eq('developer',true).limit(1);
+  const {data,error}=await supabase.from('event_members').select('event_id,nj_developer').eq('user_id',session.user.id).eq('role','admin').or('developer.eq.true,nj_developer.eq.true').limit(1);
   if(error)throw new Error('Could not confirm Developer access. Check your connection and try again.');
-  return !!data?.length;
+  return data?.length ? (data[0].nj_developer ? "NJ" : true) : false;
 }
 export async function signOutDeveloperSession() {
   if(!E2E_MOCK){
