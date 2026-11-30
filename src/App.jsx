@@ -86,6 +86,8 @@ import { ROBOT_PHOTO_SLOTS, normalizeRequiredRobotPhotos, robotPhotoSlots } from
 import { compressRobotPhoto } from "./photoCompression";
 import * as photoCache from "./photoCache";
 import CommandCenter from "./components/CommandCenter.jsx";
+import {formatLinkedEventDates} from "./eventDates.js";
+import AutoEventDates from "./components/AutoEventDates.jsx";
 import UserGuide from "./components/UserGuide.jsx";
 import MainUserGuide from "./components/MainUserGuide.jsx";
 import AboutFounder from "./components/AboutFounder.jsx";
@@ -1672,6 +1674,7 @@ const EventSelector = ({ events, loading, error, onChoose, onCreated, onReload, 
           const groupKey=program+":"+group.name;
           const cards=group.events.map((ev) => {
           const profile = resolveEventBranding(ev.id, ev, ev.branding);
+          const eventDate = formatLinkedEventDates(ev.vexEventCode,ev.eventStart,ev.eventEnd);
           const showShort = profile.hasSavedShortName && profile.shortName.toLowerCase() !== profile.name.toLowerCase();
           const branded = profile.accentSource !== "default";
           return (
@@ -1687,6 +1690,7 @@ const EventSelector = ({ events, loading, error, onChoose, onCreated, onReload, 
                     ? <><span className="font-semibold text-slate-700 dark:text-slate-200">League</span>{ev.activeSessionName ? ` • ${ev.activeSessionName} Active` : " • No session active"}{showShort ? ` · ${profile.shortName}` : ""}</>
                     : showShort ? `${profile.shortName} · Tournament` : "Tournament"}
                 </span>
+                {eventDate && <span className="block text-sm text-slate-600 dark:text-slate-300 mt-1">{eventDate}</span>}
               </span>
               <ChevronRight size={20} className="text-slate-400" />
             </button>
@@ -5068,6 +5072,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
           syncStatus={tmSyncStatus}
         />
       )}
+      <AutoEventDates api={eventApi} eventId={eventId} details={eventSettings?.vex_event?.value} enabled={adminUnlocked&&!isVenueMode()} expectedProgram={competitionProgram} onSaved={row=>{rememberSettingWrite(row);setEventSettings(previous=>({...previous,vex_event:row}));}}/>
       <AutoEventTimezone expectedProgram={competitionProgram} api={eventApi} eventId={eventId} details={eventSettings?.vex_event?.value} saved={eventSettings?.event_timezone} enabled={adminUnlocked&&!isVenueMode()} by={meName} onSaved={row=>{rememberSettingWrite(row);setEventSettings(previous=>({...previous,event_timezone:row}));}}/>
       <EventTmSyncRegistration config={{program:competitionProgram,enabled:adminUnlocked && !highlanderDemoLocked && !isVenueMode(),
 target:`${event?.name || 'Current event'}${league ? ' · ' + league.sessionName(leagueSessionId) : ''}`,
