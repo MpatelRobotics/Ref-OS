@@ -5,7 +5,7 @@ import Label from "./FormLabel.jsx";
 export default function AddTeamModal({ onClose, onSave }) {
   const [num, setNum] = useState(""); const [name, setName] = useState("");
   return (
-    <div className="fixed inset-0 z-40 bg-black/40 flex items-end sm:items-center justify-center">
+    <div className="fixed inset-0 z-[80] bg-black/40 flex items-end sm:items-center justify-center">
       <div className="bg-white dark:bg-slate-800 w-full sm:max-w-sm sm:rounded-2xl rounded-t-2xl">
         <div className="px-4 py-3 flex items-center justify-between border-b border-slate-200 dark:border-slate-700"><h2 className="font-bold text-slate-900 dark:text-slate-100">Add team</h2><button onClick={onClose} className="text-slate-400"><X size={22} /></button></div>
         <div className="p-4 space-y-3">
@@ -22,6 +22,3 @@ export default function AddTeamModal({ onClose, onSave }) {
 }
 
 /* ============================ IDENTITY MODAL ============================ */
-
-
-

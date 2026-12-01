@@ -1683,17 +1683,17 @@ function dataURLtoBlob(dataURL) {
 }
 
 /* ================= realtime ================= */
-export function subscribeEvent(eventId, onChange) {
+export function subscribeEvent(eventId, onChange, onStatus = () => {}) {
   if (E2E_MOCK) return () => {};
   if (isVenueMode()) {
     // Cloud changes still arrive when the internet is up; venue changes arrive from the venue server.
-    const offCloud = subscribeCloudEvent(eventId, onChange);
+    const offCloud = subscribeCloudEvent(eventId, onChange, onStatus);
     const offVenue = venue.subscribe(eventId, () => onChange({ source: "venue" }));
     return () => { offCloud(); offVenue(); };
   }
-  return subscribeCloudEvent(eventId, onChange);
+  return subscribeCloudEvent(eventId, onChange, onStatus);
 }
-function subscribeCloudEvent(eventId, onChange) {
+function subscribeCloudEvent(eventId, onChange, onStatus) {
   const ch = supabase
     .channel(`event-${eventId}-${Math.random().toString(36).slice(2)}`)
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "violations", filter: `event_id=eq.${eventId}` }, onChange)
@@ -1715,7 +1715,7 @@ function subscribeCloudEvent(eventId, onChange) {
     ch.on("postgres_changes", { event: "*", schema: "public", table: "league_sessions", filter: `event_id=eq.${eventId}` }, (payload) => onChange({ ...payload, leagueSessions: true }))
       .on("postgres_changes", { event: "*", schema: "public", table: "league_session_attendance", filter: `event_id=eq.${eventId}` }, (payload) => onChange({ ...payload, leagueAttendance: true }));
   }
-  ch.subscribe();
+  ch.subscribe(onStatus);
   return () => supabase.removeChannel(ch);
 }
 

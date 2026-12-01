@@ -1874,6 +1874,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
   const [event, setEvent] = useState(initialEvent);
   const [teams, setTeams] = useState([]);
   const [viols, setViols] = useState([]);
+  const violationWriteRevision = useRef(0);
   const [ready, setReady] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncedAt, setSyncedAt] = useState(0);
@@ -2555,8 +2556,10 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
   }, [eventId]);
 
   // Venue mode: venue data must refresh even when a cloud read in the batch below fails offline.
-  const applyViolationList = useCallback((v) => {
+  const applyViolationList = useCallback((v, readRevision = violationWriteRevision.current) => {
     setViols((cur) => {
+      // A read started before a completed local write must not replace that write.
+      if (readRevision !== violationWriteRevision.current) return cur;
       const visible = v.filter((item) => !undoneViolationIdsRef.current.has(item.id));
       const pend = cur.filter((x) => x._pending && !undoneViolationIdsRef.current.has(x.id) && !visible.some((s) => s.id === x.id));
       return [...pend, ...visible];
@@ -2564,6 +2567,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
   }, []);
   // Record refresh: load the working event and reconcile pending local changes.
   const refresh = useCallback(async () => {
+    const readRevision = violationWriteRevision.current;
     setSyncing(true);
     setAlliancesLoaded(false);
       api.listRobotStartReferences(eventId,leagueSessionId).then(rows=>{setRobotStartRows(rows);setRobotStartError("");}).catch(()=>setRobotStartError('Robot starting-position notes could not be refreshed. Check Robots or reconnect.'));
@@ -2603,7 +2607,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
           _pendingRobotPhotos: queuedPhotos.filter((op) => op.number === team.number).map((op) => ({ id: op.id, angle: op.angle, dataUrl: op.dataUrl })),
         }));
       });
-      applyViolationList(v);
+      applyViolationList(v, readRevision);
       setNoms(nm);
       setFinalists(new Set(sl.map((s) => `${s.award}::${s.team}`)));
       setWatchNotes(wn);
@@ -2631,6 +2635,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
     await outbox.flush(eventId, {
       onSynced: (saved) => {
         if (undoneViolationIdsRef.current.has(saved.id)) return;
+        violationWriteRevision.current += 1;
         setViols((cur) => cur.map((x) => (x.id === saved.id ? saved : x)));
       },
       onTeamSynced: (number) => setTeams((cur) => cur.map((x) => x.number === number ? { ...x, _pending: false } : x)),
@@ -6531,28 +6536,41 @@ function PreEventSystemTest({ eventId, adminUnlocked, onClose, onComplete }) {
     }
 
     let saved = null;
+    let unsubscribeTest;
+    let subscriptionTimer;
     try {
       let realtimeSeen = false;
       let realtimeResolve;
       const realtimePromise = new Promise((resolve) => { realtimeResolve = resolve; });
-      const unsub = api.subscribeEvent(eventId, () => {
+      const probeNote=JSON.stringify({purpose:"pre_event_test",createdAt:Date.now(),nonce:crypto.randomUUID()});
+      let readyResolve;
+      const ready=new Promise(resolve=>{readyResolve=resolve;subscriptionTimer=setTimeout(()=>resolve(false),8000);});
+      unsubscribeTest = api.subscribeEvent(eventId, payload => {
+        if(payload?.table!=="field_log" || payload.new?.note!==probeNote)return;
         realtimeSeen = true;
         realtimeResolve(true);
+      },status=>{
+        if(status==="SUBSCRIBED")readyResolve(true);
+        else if(["CHANNEL_ERROR","TIMED_OUT","CLOSED"].includes(status))readyResolve(false);
       });
+      // Wait for the server to acknowledge the subscription before publishing its probe.
+      const subscribed=await ready;
+      clearTimeout(subscriptionTimer);
       saved = await api.addFieldLog(eventId, {
         kind: "system_test",
-        note: JSON.stringify({ purpose: "pre_event_test", createdAt: Date.now() }),
+        note: probeNote,
         by: "Ref OS System Test",
       });
       addResult("db-write", "Database write", "pass", "A temporary event test record was created successfully.");
       await Promise.race([realtimePromise, new Promise((resolve) => setTimeout(resolve, 3500))]);
-      unsub?.();
       addResult("realtime", "Realtime event sync", realtimeSeen ? "pass" : "check",
-        realtimeSeen ? "A realtime database change was received on this device." : "The database write worked, but no realtime callback arrived within 3.5 seconds. Use Two Device Sync Test for a full verification.");
+        realtimeSeen ? "A realtime database change was received on this device." : subscribed ? "The database write worked, but its realtime callback did not arrive within 3.5 seconds. Use Two Device Sync Test for a full verification." : "The database write worked, but the realtime subscription could not connect within 8 seconds. Check this device’s network and use Two Device Sync Test.");
     } catch (e) {
       addResult("db-write", "Database write", "fail", e.message || String(e));
       addResult("realtime", "Realtime event sync", "check", "Realtime could not be verified because the temporary database write failed.");
     } finally {
+      clearTimeout(subscriptionTimer);
+      unsubscribeTest?.();
       if (saved?.id) {
         try { await api.deleteFieldLog(saved.id); }
         catch {}
