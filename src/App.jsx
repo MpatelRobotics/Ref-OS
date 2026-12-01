@@ -91,6 +91,7 @@ import AutoEventDates from "./components/AutoEventDates.jsx";
 import UserGuide from "./components/UserGuide.jsx";
 import MainUserGuide from "./components/MainUserGuide.jsx";
 import AboutFounder from "./components/AboutFounder.jsx";
+import {buildContactDirectory,saveContactDirectory} from "./contactDirectory.js";
 import EventContactDirectory from "./components/EventContactDirectory.jsx";
 import LoginScreen from "./auth/LoginScreen.jsx";
 import NameScreen from "./auth/NameScreen.jsx";
@@ -2190,9 +2191,6 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
     try { const parsed = JSON.parse(contactDirectoryEntry.note); return Array.isArray(parsed) ? parsed : []; }
     catch { return []; }
   })();
-  const savedEventContacts = Array.isArray(eventSettings?.contact_directory?.value)
-    ? eventSettings.contact_directory.value
-    : legacyContacts;
   const latestVolunteerContacts = (() => {
     const latest = new Map();
     for (const entry of [...fieldLog].filter((item) => item.kind === "volunteer_contact").sort((a, b) => b.createdAt - a.createdAt)) {
@@ -2204,23 +2202,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
     }
     return latest;
   })();
-  const volunteerContactKeys = new Set(latestVolunteerContacts.keys());
-  const eventContacts = [
-    ...savedEventContacts.filter((contact) => {
-      const key = contact._volunteerUserId || String(contact.nickname || "").trim().toLowerCase();
-      return !key || !volunteerContactKeys.has(key);
-    }),
-    ...[...latestVolunteerContacts.values()].map((profile) => ({
-      role: profile.role || "Volunteer",
-      name: profile.fullName || profile.nickname || "Volunteer",
-      nickname: profile.nickname || "",
-      phone: profile.phone || "",
-      email: "",
-      location: "",
-      notes: "",
-      _volunteerUserId: profile.userId || "",
-    })),
-  ];
+  const eventContacts = buildContactDirectory(eventSettings?.contact_directory?.value,[...latestVolunteerContacts.values()],legacyContacts);
 
   useEffect(() => {
     if (!ready || !currentUserId || !meName || !meFullName) return;
@@ -2959,13 +2941,14 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
     rememberSettingWrite(saved);
     setEventSettings(cur => ({ ...cur, event_radios: saved }));
   };
-  const saveEventContacts = async (contacts) => {
+  const saveEventContacts = async (contacts, {removedVolunteerIds=[]}={}) => {
     try {
-      const saved = await api.upsertEventSetting(eventId, "contact_directory", contacts, meName);
+      const saved = await api.upsertEventSetting(eventId, "contact_directory", saveContactDirectory(eventSettings?.contact_directory?.value,contacts,removedVolunteerIds), meName);
+      rememberSettingWrite(saved);
       setEventSettings((cur) => ({ ...cur, contact_directory: saved }));
     } catch (e) {
-      if (outbox.isOffline(e)) { alert("You're offline — reconnect to update the contact directory."); return; }
-      alert("Could not save contact directory: " + (e.message || e));
+      if (outbox.isOffline(e)) throw new Error("Reconnect to update the contact directory.");
+      throw new Error("Could not save contact directory: " + (e.message || e));
     }
   };
   // Phase 6: Event Settings. Writes ONLY this event's row (eventId) in:

@@ -1,3 +1,4 @@
+import {volunteerDirectoryKey} from "../contactDirectory.js";
 import React, { useEffect, useRef, useState } from "react";
 import { Contact, GripVertical, Pencil, Plus, Trash2, X } from "lucide-react";
 
@@ -6,6 +7,8 @@ export default function EventContactDirectory({ contacts, canEdit, onSave, onClo
   const [draft, setDraft] = useState(() => (contacts || []).map((c) => ({ ...blank(), ...c })));
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [error,setError]=useState("");
+  const editBaseline=useRef([]);
   useEffect(() => {
     if (!editing) setDraft((contacts || []).map((c) => ({ ...blank(), ...c })));
   }, [contacts, editing]);
@@ -47,9 +50,14 @@ export default function EventContactDirectory({ contacts, canEdit, onSave, onClo
       .map((c) => Object.fromEntries(Object.entries(c).map(([k,v]) => [k, String(v || "").trim()])))
       .filter((c) => c.role || c.name || c.phone || c.email || c.location || c.notes);
     setBusy(true);
-    await onSave(cleaned);
-    setBusy(false);
-    setEditing(false);
+    setError("");
+    try {
+      const kept=new Set(cleaned.map(volunteerDirectoryKey));
+      const removedVolunteerIds=editBaseline.current.filter(c=>c._volunteerUserId||c.nickname).map(volunteerDirectoryKey).filter(key=>key&&!kept.has(key));
+      await onSave(cleaned,{removedVolunteerIds});
+      setEditing(false);
+    } catch(error) {setError(error.message||"Could not save directory. Try again.");}
+    finally {setBusy(false);}
   };
 
   return (
@@ -57,12 +65,12 @@ export default function EventContactDirectory({ contacts, canEdit, onSave, onClo
       <div className="px-4 py-3 bg-[#0D0F32] text-white flex items-center gap-2">
         <Contact size={20}/>
         <div><h2 className="font-bold">Event Contact Directory</h2><p className="text-xs text-slate-400">Who to contact during the event</p></div>
-        <button onClick={onClose} className="ml-auto"><X size={22}/></button>
+        <button aria-label="Close directory" disabled={busy} onClick={onClose} className="ml-auto min-h-[44px] min-w-[44px] grid place-items-center"><X size={22}/></button>
       </div>
       <div className="flex-1 overflow-y-auto">
         <div className="max-w-2xl mx-auto p-4 space-y-3">
           {canEdit && !editing && (
-            <button onClick={() => setEditing(true)} className="w-full rounded-xl bg-[#0D0F32] text-white px-4 py-3 font-semibold flex items-center justify-center gap-2">
+            <button onClick={() => {editBaseline.current=(contacts||[]).map(c=>({...c}));setError("");setEditing(true);}} className="w-full rounded-xl bg-[#0D0F32] text-white px-4 py-3 font-semibold flex items-center justify-center gap-2">
               <Pencil size={17}/> Edit directory
             </button>
           )}
@@ -92,6 +100,7 @@ export default function EventContactDirectory({ contacts, canEdit, onSave, onClo
             )
           ) : (
             <>
+              <fieldset disabled={busy} className="space-y-3">
               {draft.length > 1 && (
                 <div className="rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm text-slate-600 dark:text-slate-300 flex items-center gap-2">
                   <GripVertical size={17} className="shrink-0"/> Drag the handle to arrange contacts in the order everyone will see.
@@ -117,7 +126,7 @@ export default function EventContactDirectory({ contacts, canEdit, onSave, onClo
                       <GripVertical size={20}/>
                     </button>
                     <div className="font-semibold flex-1">Contact {i + 1}</div>
-                    <button onClick={() => setDraft((cur) => cur.filter((_, n) => n !== i))} className="p-2 text-red-600"><Trash2 size={17}/></button>
+                    <button type="button" aria-label={`Delete contact ${i + 1}`} disabled={busy} onClick={() => setDraft((cur) => cur.filter((_, n) => n !== i))} className="min-h-[44px] min-w-[44px] grid place-items-center text-red-600"><Trash2 size={17}/></button>
                   </div>
                   <input value={c.role} onChange={(e) => update(i,"role",e.target.value)} placeholder="Role, e.g. Head Referee" className="w-full px-3 py-2.5 rounded-lg border dark:border-slate-600 bg-white dark:bg-slate-900"/>
                   <input value={c.name} onChange={(e) => update(i,"name",e.target.value)} placeholder="Name" className="w-full px-3 py-2.5 rounded-lg border dark:border-slate-600 bg-white dark:bg-slate-900"/>
@@ -131,10 +140,12 @@ export default function EventContactDirectory({ contacts, canEdit, onSave, onClo
                 </div>
               ))}
               <button onClick={() => setDraft((cur) => [...cur, blank()])} className="w-full rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-600 px-4 py-3 font-semibold flex items-center justify-center gap-2"><Plus size={17}/> Add contact</button>
+              {error && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{error}</p>}
               <div className="grid grid-cols-2 gap-2">
                 <button onClick={() => { setDraft((contacts || []).map((c) => ({ ...blank(), ...c }))); setEditing(false); }} className="rounded-xl border px-4 py-3 font-semibold">Cancel</button>
                 <button disabled={busy} onClick={save} className="rounded-xl bg-[#D7212B] text-white px-4 py-3 font-semibold disabled:opacity-50">{busy ? "Saving…" : "Save directory"}</button>
               </div>
+              </fieldset>
             </>
           )}
         </div>
