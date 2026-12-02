@@ -148,7 +148,7 @@ Cached data and supported queued writes can help during connection loss, but not
 
 Watch pending and failed states. Reconnect the same device and confirm uploads before signing out, clearing storage or submitting an entry again.
 
-A prepared **Local Venue Server** can share supported operations over the venue network. Cloud and venue data remain separate; switching modes does not automatically merge them.
+A prepared **Local Venue Server** can share supported operations over the venue network. When internet returns, an Admin can use **Sync & Venue Server → Upload Venue Data to Cloud** to copy venue records and violation photos. Retries avoid duplicate records; Cloud conflicts are reported for review. Have all devices finish syncing to the venue server first, upload each event separately, and check the results before switching staff to Cloud. Switching modes alone does not upload data.
 
 ## Windows apps
 

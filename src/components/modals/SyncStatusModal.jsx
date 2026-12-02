@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { X, Server, Cloud, RefreshCw, Download, Wifi, AlertTriangle } from "lucide-react";
+import { X, Server, Cloud, RefreshCw, Download, Upload, Wifi, AlertTriangle } from "lucide-react";
 import { getSyncConfig, setSyncConfig, normalizeServerUrl, mixedContentProblem, DEFAULT_VENUE_URL } from "../../sync/syncConfig";
 import VenueServerAccess from "../VenueServerAccess.jsx";
 import * as venueSync from "../../sync/venueSync";
@@ -24,6 +24,7 @@ export default function SyncStatusModal({ eventId, eventName = "", onClose }) {
   const [test, setTest] = useState(null);
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState("");
+  const [uploadReport,setUploadReport]=useState(null);
   const venue = cfg.mode === "venue";
 
   useEffect(() => venueSync.onStatus(setStatus), []);
@@ -56,9 +57,9 @@ export default function SyncStatusModal({ eventId, eventName = "", onClose }) {
     }
     const summary = await venueSync.localVenueSummary(eventId);
     if ((summary.pending || summary.records) && !confirm(
-      `Switch this device to Cloud?\n\nVenue data is NOT copied to the cloud automatically in this version.` +
+      `Switch this device to Cloud?\n\nUse Upload Venue Data to Cloud first and check its results. Switching modes alone does not upload records.` +
       `${summary.pending ? `\n• ${summary.pending} change(s) from this device have not reached the venue server yet.` : ""}` +
-      `${summary.records ? `\n• ${summary.records} venue record(s) will not appear while in Cloud mode.` : ""}` +
+      `${summary.records ? `\n• This device has ${summary.records} venue record(s). Any records not uploaded remain local.` : ""}` +
       `\n\nNothing is deleted: it stays on this device and on the venue server, and reappears if you switch back. Use Export Venue Data first if you need a copy.`
     )) return;
     try { sessionStorage.setItem("refosOpenSyncStatus", "1"); } catch {}
@@ -110,6 +111,17 @@ export default function SyncStatusModal({ eventId, eventName = "", onClose }) {
     }
   };
 
+  const runUpload=async()=>{
+    if(!confirm(`Upload venue records for ${eventName||'this event'} to Cloud?\n\nHave volunteers finish saving and sync their devices first. Keep this page open. Cloud conflicts will be reported, not overwritten. This does not change anyone’s sync mode.`))return;
+    setBusy('upload');setUploadReport(null);setNotice('Connecting to the venue server and Cloud…');
+    try{
+      const report=await venueSync.uploadToCloud(eventId,(done,total)=>setNotice(`Checking record ${done} of ${total}…`));
+      setUploadReport(report);
+      setNotice(report.issues.length?'Some records need attention. Stay in Venue mode and review the results.':'Upload complete for this snapshot. Repeating the upload is safe. Switch staff to Cloud together after all devices have finished saving.');
+    }catch(error){setNotice(error?.message||'Upload failed. Venue data was kept; reconnect and retry.');}
+    finally{setBusy('');}
+  };
+
   const connected = test ? test.ok : status.connected;
   const latency = test?.ok ? test.latencyMs : status.latencyMs;
   const mixed = mixedContentProblem(urlInput);
@@ -153,7 +165,7 @@ export default function SyncStatusModal({ eventId, eventName = "", onClose }) {
 
           {window.refosTmDesktop?.openVenueServer && <VenueServerAccess/>}
           <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm dark:border-blue-800 dark:bg-blue-950/30"><h3 className="font-bold">Set up local sharing</h3>
-            <a href="https://apps.microsoft.com/detail/9PBVDZJLG8SP" target="_blank" rel="noopener noreferrer" className="mt-3 flex min-h-[48px] items-center justify-center rounded-xl bg-indigo-700 px-4 py-3 text-center font-semibold text-white hover:bg-indigo-800">Get Ref-OS Connect from Microsoft Store � Recommended for Windows</a>
+            <a href="https://apps.microsoft.com/detail/9PBVDZJLG8SP" target="_blank" rel="noopener noreferrer" className="mt-3 flex min-h-[48px] items-center justify-center rounded-xl bg-indigo-700 px-4 py-3 text-center font-semibold text-white hover:bg-indigo-800">Get Ref-OS Connect from Microsoft Store — Recommended for Windows</a>
             <p className="mt-2 text-sm">Includes TM Connect and Venue Server in one app. Open Manage Venue Server, then click Start Server.</p>
             <a href="https://github.com/MpatelRobotics/Ref-OS/releases/download/tm-connect-android/Ref-OS-TM-Connect.apk" download className="mt-2 flex min-h-[48px] items-center justify-center rounded-xl bg-indigo-700 px-4 py-3 font-semibold text-white hover:bg-indigo-800">Download Ref-OS Connect for Android</a>
             <ol className="mt-3 list-decimal space-y-3 pl-5">
@@ -168,7 +180,7 @@ export default function SyncStatusModal({ eventId, eventName = "", onClose }) {
               <p>On Android, allow the server notification so you can see when sharing is running. Keep the host plugged in. Force-stopping the app or restarting Android stops sharing; reopen the app and tap Start Server. Export your data before uninstalling the host app.</p>
               <p>Local sharing covers violations, field logs, roster and presence. Other features still use the cloud.</p>
               <p>The host app lists connected devices and saves backups every 5 minutes while running. It keeps the latest 24 copies. Stop the server to restore a backup; the current data is backed up first. Copy or export backups off the host for extra protection.</p>
-              <p>Venue records do not upload to the cloud automatically. Export Venue Data before switching back to Cloud.</p>
+              <p>When internet returns, have staff finish saving, then use Upload Venue Data to Cloud below. Check its results before switching everyone back to Cloud. Keep an export as a backup.</p>
             </div></details>
           </div>
           <div>
@@ -202,7 +214,12 @@ export default function SyncStatusModal({ eventId, eventName = "", onClose }) {
               <Download size={16} /> {busy === "export" ? "Exporting…" : "Export Venue Data"}
             </button>}
           </div>
-          {notice && <p className="text-xs text-slate-600 dark:text-slate-300">{notice}</p>}
+          {venue&&<button type="button" onClick={runUpload} disabled={!!busy} className="min-h-[44px] w-full py-2.5 rounded-lg bg-emerald-700 text-white font-semibold flex items-center justify-center gap-2 disabled:opacity-60"><Upload size={16}/>{busy==='upload'?'Uploading to Cloud…':'Upload Venue Data to Cloud'}</button>}
+          {notice && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">{notice}</p>}
+          {uploadReport&&<section aria-label="Cloud upload results" className="rounded-xl border p-3 text-sm space-y-2">
+            <p className="font-bold">{uploadReport.uploaded} uploaded · {uploadReport.unchanged} already uploaded · {uploadReport.skipped} existing roster entries kept</p>
+            {!!uploadReport.issues.length&&<><p className="font-semibold text-red-700 dark:text-red-300">{uploadReport.issues.length} records need attention. Local records have been kept.</p><ul className="max-h-48 overflow-y-auto space-y-2">{uploadReport.issues.map((issue,index)=><li key={index} className="break-words">{issue.kind} · {issue.id}: {issue.message}</li>)}</ul></>}
+          </section>}
           {test && !test.ok && <p className="text-xs text-red-600">{test.error}</p>}
 
           <div className={`rounded-xl border p-3 ${venue && connected === false ? "border-red-300 bg-red-50 dark:border-red-800 dark:bg-red-950/30" : "border-slate-200 dark:border-slate-700"}`}>
@@ -222,7 +239,7 @@ export default function SyncStatusModal({ eventId, eventName = "", onClose }) {
           <div className="text-[11px] text-slate-500 dark:text-slate-400 space-y-1">
             <p><b>Shared through the venue server:</b> violations (with photos kept on the venue server), field log entries (timeouts, field faults, replays, AWP checks, help requests, announcements), the volunteer roster, and who is online.</p>
             <p><b>Still needs Supabase / internet:</b> signing in, event setup and settings, access codes, Tournament Manager imports, teams and matches, judging, robot inspection photos, archive and deletion.</p>
-            <p><b>Cloud copy:</b> venue data is not copied to Supabase automatically yet. Keep an Export Venue Data file after the event.</p>
+            <p><b>Cloud copy:</b> an Admin can upload this event’s venue records and violation photos using Upload Venue Data to Cloud. Retries do not duplicate records; Cloud conflicts are kept for review. Run it separately for each event. Changes pending on another device are included only after that device syncs.</p>
           </div>
         </div>
       </div>

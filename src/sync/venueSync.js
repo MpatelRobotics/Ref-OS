@@ -1,4 +1,5 @@
 import {settleVenueBatch,venueRetryDelay} from './venueReliability.js';
+import {uploadVenueSnapshot} from './venueCloudUpload.js';
 // Ref OS Local Venue Server sync (Phase 1).
 //
 // Holds, per event, on THIS device (IndexedDB "refos-venue"):
@@ -436,6 +437,23 @@ export async function exportVenueData(eventId = activeEventId) {
       },
     };
   }
+}
+
+// Require the host's full copy; never label a partial device cache as an event upload.
+export async function uploadToCloud(eventId,onProgress){
+  await syncNow(eventId);
+  const snapshot=await exportVenueData(eventId);
+  if(snapshot.source!=="venue-server")throw Error('Connect to the venue server before uploading. Its complete event copy is required.');
+  return uploadVenueSnapshot({eventId,data:snapshot.data,rpc:(...args)=>supabase.rpc(...args),onProgress,
+    uploadPhoto:async(recordId,dataUrl)=>{
+      const match=/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+      if(!match)throw Error('Invalid venue photo. The record was kept locally.');
+      const bytes=Uint8Array.from(atob(match[2]),char=>char.charCodeAt(0));
+      const path=`${eventId}/${recordId}/venue-${uuid()}.${match[1]==='jpeg'?'jpg':match[1]}`;
+      const {error}=await supabase.storage.from('robot-photos').upload(path,new Blob([bytes],{type:`image/${match[1]}`}),{upsert:false,contentType:`image/${match[1]}`});
+      if(error)throw error;
+      return path;
+    }});
 }
 
 // True when this device holds venue data that has not been exported or reconciled; used to warn
