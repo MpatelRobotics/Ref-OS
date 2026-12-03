@@ -58,7 +58,11 @@ export function createSplitWorkspace({preload,shellFile,icon,openVenue,isHosting
      const origin=new URL(url).origin,secret=randomBytes(32).toString('hex');
      const server=createConnector({origin,pairingCode:secret});
      await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
-     const view=new WebContentsView({webPreferences:{preload,additionalArguments:['--refos-split-pane'],nodeIntegration:false,contextIsolation:true,sandbox:true,backgroundThrottling:false}});
+     // Separate Chromium partitions isolate Supabase auth, localStorage, IndexedDB,
+     // cookies, service workers and BroadcastChannel messages as well as TM sockets.
+     // Stable names retain each side's own sign-in across restarts; tests stay in memory.
+     const partition=`${testMode?'':'persist:'}refos-split-${index?'right':'left'}`;
+     const view=new WebContentsView({webPreferences:{preload,partition,additionalArguments:['--refos-split-pane'],nodeIntegration:false,contextIsolation:true,sandbox:true,backgroundThrottling:false}});
      const pane={view,origin,secret,server,port:server.address().port,syncing:false,label:index?'Right event':'Left event'};
      panes.set(view.webContents.id,pane);window.contentView.addChildView(view);
      view.webContents.setWindowOpenHandler(()=>({action:'deny'}));
