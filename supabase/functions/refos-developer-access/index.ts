@@ -52,7 +52,9 @@ Deno.serve(async (request) => {
 
     // Creation always checks the developer secret before any code can be stored.
     const secret = String(Deno.env.get("REFOS_SUPER_ADMIN_CODE") || "").trim().toUpperCase();
-    const valid = CODE_RE.test(submitted) && CODE_RE.test(secret) && await sameSecret(submitted, secret);
+    const serviceSecret = String(Deno.env.get("REFOS_SERVICE_ADMIN_CODE") || "").trim().toUpperCase();
+    const validService = CODE_RE.test(submitted) && CODE_RE.test(serviceSecret) && await sameSecret(submitted, serviceSecret);
+    const valid = validService || (CODE_RE.test(submitted) && CODE_RE.test(secret) && await sameSecret(submitted, secret));
     const njSecret = String(Deno.env.get("REFOS_NJ_DEVELOPER_CODE") || "").trim().toUpperCase();
     const validNJ = CODE_RE.test(submitted) && CODE_RE.test(njSecret) && await sameSecret(submitted,njSecret);
     if (body.action === "create") {
@@ -61,6 +63,7 @@ Deno.serve(async (request) => {
       const name = String(body.name || "").trim();
       const format = String(body.format || "tournament");
       if (name.length < 3 || name.length > 300 || !CODE_RE.test(submitted) || !["tournament", "league"].includes(format)) return json({ok:false, error:"Check the event name, format and access code."},400);
+      if(valid){const {error}=await serviceClient.rpc("set_refos_service_identity",{p_user:userId,p_refos:validService});if(error)throw error;}
       const {data, error} = valid
         ? await serviceClient.rpc("create_deferred_admin_event", {p_name:name,p_user:userId,p_format:format})
         : await userClient.rpc("create_refos_vex_event_with_format", {p_name:name,p_admin_credential:submitted,p_format:format});
@@ -91,7 +94,11 @@ Deno.serve(async (request) => {
     const {data:njAllowed,error:njError}=validNJ ? await serviceClient.rpc("refos_nj_event",{p_event:eventId}) : {data:false,error:null};
     if(njError)throw njError;
     if(validNJ&&!njAllowed){await serviceClient.rpc("refos_access_attempt",{p_event:eventId,p_user:userId,p_ok:false});return json({ok:false,reason:"invalid"});}
-    if(valid)await serviceClient.rpc("clear_nj_developer_scope",{p_user:userId});
+    if(valid){
+      const {error:identityError}=await serviceClient.rpc("set_refos_service_identity",{p_user:userId,p_refos:validService});
+      if(identityError)throw identityError;
+      await serviceClient.rpc("clear_nj_developer_scope",{p_user:userId});
+    }
     // Restore is separate from login: verify either credential without granting membership.
     if (body.action === "restore") {
       const { data: result, error: restoreError } = (valid || validNJ)

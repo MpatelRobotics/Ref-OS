@@ -40,7 +40,7 @@ export default function RefereePortal({onClose,eventId,onUnlock,onOpenEvent}){
   let access=check.status==='valid'?check:null;
   if(!access){await claimRefereePasscode(eventId);const verified=await api.verifyEventSession(eventId);access=verified.status==='valid'?verified:null;}
   if(!access)throw Error('Event access could not be confirmed.');
-  onUnlock(access.role==='admin'?'ref':access.role,access.role==='admin',access.role,'',access.developer===true);
+  onUnlock(access.role==='admin'?'ref':access.role,access.role==='admin',access.role,'',access.developer||false);
  });}
  return <div className="refos-safe-page fixed inset-0 z-[90] overflow-y-auto bg-slate-100 p-4 text-slate-900 dark:bg-slate-900 dark:text-white"><main className="mx-auto max-w-3xl space-y-5 pb-8">
  <div className="flex flex-wrap items-center justify-between gap-3"><button className={button} disabled={busy} onClick={onClose}>Back to events</button>{user&&<button className={button} disabled={busy} onClick={()=>setShowFeedback(true)}>Send feedback</button>}</div>

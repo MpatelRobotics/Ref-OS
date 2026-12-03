@@ -1,3 +1,4 @@
+import {isFullDeveloper,fixedDeveloperIdentity} from "./developerIdentity.js";
 import {zipTiePhotoTeams,multiConfigurationTeams} from "./robotStartWarnings.js";
 import RobotReferenceOptions from "./components/RobotReferenceOptions.jsx";
 import {mergeDivisions, divisionFieldNames, validateDivisions} from "./divisionConfiguration.js";
@@ -721,7 +722,7 @@ const DEVICE_LOCK_PREFIX = "refosDeviceLock:";
 const DEVICE_LOCK_ROLE_LABELS = { developer: "Developer", admin: "Admin", ref: "Referee", inspection: "Inspection", judge: "Judge Advisor", emcee: "Emcee" };
 // Fixed identity for a Developer (Super Admin) sign-in. Used only while the SERVER reports this
 // device session as a Developer sign-in (event_members.developer); never inferred from a name.
-const DEVELOPER_IDENTITY = { nickname: "Maharshi", fullName: "Maharshi Patel", phone: "" };
+
 const deviceLockRoleKey = (serverRole) => {
   const r = String(serverRole || "").trim().toLowerCase();
   return r === "admin" ? "admin" : r.includes("inspection") ? "inspection" : r.includes("judge") ? "judge" : r.includes("emcee") ? "emcee" : "ref";
@@ -847,7 +848,7 @@ export default function App() {
   const [meFullName, setMeFullName] = useState(() => readIdentity(activeEventId).fullName || "");
   const [mePhone, setMePhone] = useState(() => readIdentity(activeEventId).phone || "");
   // Full developer access uses its fixed identity. NJ-scoped access uses a personal event profile.
-  const who = isDemoEvent(activeEventId) ? DEMO_IDENTITY : developer === true ? DEVELOPER_IDENTITY : { nickname: meName, fullName: meFullName, phone: mePhone };
+  const who = isDemoEvent(activeEventId) ? DEMO_IDENTITY : isFullDeveloper(developer) ? fixedDeveloperIdentity(developer) : { nickname: meName, fullName: meFullName, phone: mePhone };
   const [event, setEvent] = useState(null);
   const [loadErr, setLoadErr] = useState(false);
   const [eventLoadAttempt,setEventLoadAttempt]=useState(0);
@@ -1031,7 +1032,7 @@ export default function App() {
       setIdentityChecked(false);
       return;
     }
-    if(developer===true||isDemoEvent(activeEventId)){
+    if(isFullDeveloper(developer)||isDemoEvent(activeEventId)){
       setIdentityChecked(true);
       return;
     }
@@ -1113,7 +1114,7 @@ export default function App() {
   };
 
   const saveIdentity = async ({ nickname, fullName, phone = "" }) => {
-    if (developer === true) return; // Full developer identity is fixed; NJ users create their own profile.
+    if (isFullDeveloper(developer)) return; // Full developer identity is fixed; NJ users create their own profile.
     const cleanNickname = String(nickname || "").trim();
     const cleanFullName = String(fullName || "").trim();
     if (activeEventId === EVENT_ID) {
@@ -1242,7 +1243,7 @@ export default function App() {
       await chooseAnotherEvent();
     }} />;
   if (!identityChecked) return <FullPage>Checking volunteer profile…</FullPage>;
-  if (!isDemoEvent(activeEventId) && developer !== true && (!meName || !meFullName)) return <NameScreen onIdentity={saveIdentity} />;
+  if (!isDemoEvent(activeEventId) && !isFullDeveloper(developer) && (!meName || !meFullName)) return <NameScreen onIdentity={saveIdentity} />;
   if (loadErr) return (
     <FullPage>
       <div className="max-w-sm">
@@ -2131,7 +2132,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
   // is an Admin that the server marked as signed in through the Developer path.
   const myRole = isInspection ? "Inspection" : isEmcee ? "Emcee" : isJudge ? "Judge Advisor" : adminUnlocked ? (isDeveloper ? "Developer" : "Admin") : "Referee";
   // The Developer identity is fixed, so its profile editor never opens.
-  const openIdentityEditor = () => { if (isDeveloper !== true) setShowIdentity(true); };
+  const openIdentityEditor = () => { if (!isFullDeveloper(isDeveloper)) setShowIdentity(true); };
 
   const openCommandCenterTool = (openTool) => {
     setShowCommandCenter(false);
@@ -2209,14 +2210,14 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
     if (!ready || !currentUserId || !meName || !meFullName) return;
     const profile = {
       // A Developer sign-in keeps ONE directory entry (fixed key) instead of one per session.
-      userId: isDeveloper === true ? "refos-developer" : currentUserId,
+      userId: isFullDeveloper(isDeveloper) ? (isDeveloper === "REF-OS" ? "refos-service" : "refos-developer") : currentUserId,
       nickname: meName.trim(),
       fullName: meFullName.trim(),
       role: myRole,
       phone: String(mePhone || "").trim(),
     };
     const signature = JSON.stringify(profile);
-    const storageKey = `refosVolunteerContactSynced:${eventId}:${isDeveloper === true ? "refos-developer" : currentUserId}`;
+    const storageKey = `refosVolunteerContactSynced:${eventId}:${isFullDeveloper(isDeveloper) ? (isDeveloper === "REF-OS" ? "refos-service" : "refos-developer") : currentUserId}`;
     try { if (localStorage.getItem(storageKey) === signature) return; } catch {}
     let cancelled = false;
     api.addFieldLog(eventId, { kind: "volunteer_contact", note: signature, by: meName })
