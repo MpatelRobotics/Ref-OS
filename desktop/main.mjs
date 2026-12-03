@@ -7,18 +7,29 @@ import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createConnector } from '../tm-bridge/connector.mjs';
+import {createSplitWorkspace} from './splitWorkspace.mjs';
 
 const local = name => fileURLToPath(new URL(name, import.meta.url));
 const isLauncher = value => { const url = new URL(value); url.search = ''; url.hash = ''; return url.href === new URL('launcher.html', import.meta.url).href; };
 const officialOrigins = new Set(['https://www.ref-os.fyi', 'https://ref-os.fyi', 'https://ref-os.vercel.app']);
 const trustedApp = event => trusted(event) && officialOrigins.has(origin);
 let lastConnectionError = '', lastConnectionHelp = null;
-let venueHost, shuttingDown=false;
+let venueHost, splitWorkspace, shuttingDown=false;
 let win, tray, server, origin = '', pairingCode = '', port, syncing = false, quitting = false;
 async function openVenue(){if(!venueHost){const {createVenueHostWindow}=await import('./venue/hostWindow.mjs');const legacy=['Ref OS Venue Server','refos-venue-server'].map(name=>join(app.getPath('appData'),name,'venue-data')).find(path=>existsSync(join(path,'refos-venue.sqlite')));venueHost=createVenueHostWindow({resources:app.isPackaged?process.resourcesPath:local('resources/'),keepRunningOnClose:true,dataDirectory:testMode?undefined:legacy});}return venueHost.open();}
-ipcMain.handle('desktop:status',event=>{if(event.sender!==win?.webContents||event.senderFrame!==win.webContents.mainFrame||!(isLauncher(event.senderFrame.url)||trustedApp(event)))throw Error('Desktop status unavailable.');return {syncing,hosting:venueHost?.isRunning()||false};});
+ipcMain.handle('desktop:status',event=>{if(event.sender!==win?.webContents||event.senderFrame!==win.webContents.mainFrame||!(isLauncher(event.senderFrame.url)||trustedApp(event)))throw Error('Desktop status unavailable.');return {syncing:syncing||splitWorkspace?.isSyncing()||false,hosting:venueHost?.isRunning()||false};});
 ipcMain.handle('desktop:venue',async event=>{if(event.sender!==win?.webContents||event.senderFrame!==win.webContents.mainFrame||!trustedApp(event))throw Error('Open Ref-OS before opening venue controls.');await openVenue();return true;});
 const testMode = process.env.REFOS_DESKTOP_TEST === '1';
+async function openSplit(){
+ if(syncing)throw Error('Stop TM sync in the original window before opening split view. Then start each event’s sync in its own panel.');
+ if(!splitWorkspace)splitWorkspace=createSplitWorkspace({preload:local('preload.cjs'),shellFile:local('split.html'),icon:local('icon.png'),openVenue,isHosting:()=>venueHost?.isRunning()||false,testMode});
+ const current=win?.webContents.getURL();
+ return splitWorkspace.open(current&&officialOrigins.has(new URL(current).origin)?current:'https://www.ref-os.fyi/?page=events');
+}
+ipcMain.handle('desktop:split',async event=>{
+ if(!(event.sender===win?.webContents&&event.senderFrame===win.webContents.mainFrame&&(isLauncher(event.senderFrame.url)||trustedApp(event)))&&!splitWorkspace?.owns(event))throw Error('Open Ref-OS before opening split view.');
+ return openSplit();
+});
 if (testMode) app.setPath('userData', mkdtempSync(join(tmpdir(), 'refos-tm-test-')));
 function trusted(event) {
   return event.sender === win?.webContents && event.senderFrame === win.webContents.mainFrame &&
@@ -116,6 +127,7 @@ else {
     tray.setToolTip('Ref OS TM Connect — ready');
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: 'Open Ref-OS Desktop', click: () => win.show() },
+      { label: 'Two-event split view', click: () => {void openSplit().catch(error=>dialog.showErrorBox('Split view',error.message));} },
       { label: 'Venue Server', click: () => {if (officialOrigins.has(origin)) void openVenue();} },
       { label: 'Desktop home / Change website', click: async () => {
         if (syncing && dialog.showMessageBoxSync(win, { type: 'question', message: 'Stop syncing and change the website?', buttons: ['Keep syncing', 'Stop and change'] }) !== 1) return;
@@ -124,9 +136,9 @@ else {
       { label: 'Quit and stop syncing', click: () => { quitting = true; app.quit(); } },
     ]));
     tray.on('double-click', () => win.show());
-    win.on('close', event => { if (!quitting && (syncing || venueHost?.isRunning())) { event.preventDefault(); win.hide(); } });
+    win.on('close', event => { if (!quitting && (syncing || splitWorkspace?.isSyncing() || venueHost?.isRunning())) { event.preventDefault(); win.hide(); } });
     await win.loadFile(local('launcher.html'), { query: testMode ? {} : {autoOpen:'1'} });
   });
   app.on('window-all-closed', () => {if(!venueHost?.isRunning())app.quit();});
-  app.on('before-quit', event => { quitting=true;if(venueHost&&!shuttingDown){event.preventDefault();shuttingDown=true;venueHost.dispose().then(()=>app.quit());return;}server?.close();server?.closeAllConnections();tray?.destroy(); });
+  app.on('before-quit', event => { quitting=true;if((venueHost||splitWorkspace)&&!shuttingDown){event.preventDefault();shuttingDown=true;Promise.all([venueHost?.dispose(),splitWorkspace?.dispose()]).then(()=>app.quit());return;}server?.close();server?.closeAllConnections();tray?.destroy(); });
 }

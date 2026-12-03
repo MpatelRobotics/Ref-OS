@@ -157,6 +157,8 @@ Open **Event Command Center → Event Setup & Management → Microsoft Store** i
 - [REF-OS Connect](https://apps.microsoft.com/detail/9PBVDZJLG8SP): Tournament Manager sync and local Venue Server hosting. Keep it running during live TM sync.
 - [REF-OS Judging Portal](https://apps.microsoft.com/detail/9PNQ758JLCCJ): judging groups, interviews, private notes and live nominations. It uses REF-OS Cloud and does not require Connect.
 
+The latest Windows Connect build includes **Open two-event split view** on its start screen and beside Venue Server controls. Choose one event in each panel and start their TM syncs independently. Each panel has its own connection and sync indicator; one Venue Server can host both events. Closing the split window keeps active syncs and hosting running. Reopen it from the system tray. Use **Quit and stop syncing** to shut down.
+
 ## Help and contact
 
 Open **Features & Help → User Guide** inside an event, or **User Guide** in the main sidebar before signing in. Browse by role or category, or search for a task.
