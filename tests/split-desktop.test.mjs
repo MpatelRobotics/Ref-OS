@@ -38,7 +38,6 @@ test('two event panes isolate TM state and keep a shared venue server running',{
   await right.evaluate(()=>{localStorage.setItem('refosActiveEventId','MS');localStorage.setItem('auth-test','right-login');document.cookie='pane=right; Secure; SameSite=Lax';});
   assert.equal(await left.evaluate(()=>localStorage.getItem('refosActiveEventId')),'HS');
   assert.equal(await left.evaluate(()=>document.cookie),'pane=left');
-  await right.evaluate(()=>{window.authMessages=[];window.authChannel=new BroadcastChannel('supabase-auth-test');window.authChannel.onmessage=event=>window.authMessages.push(event.data);});
   const readQueue=page=>page.evaluate(()=>new Promise((resolve,reject)=>{
    const open=indexedDB.open('split-outbox-test',1);open.onupgradeneeded=()=>open.result.createObjectStore('queue');
    open.onerror=()=>reject(open.error);open.onsuccess=()=>{const db=open.result;const get=db.transaction('queue').objectStore('queue').get('pending');get.onsuccess=()=>{resolve(get.result??null);db.close();};};
@@ -51,9 +50,10 @@ test('two event panes isolate TM state and keep a shared venue server running',{
   assert.equal(await readQueue(left),'HS pending record');
   await right.reload();await right.waitForLoadState('domcontentloaded');
   assert.equal(await right.evaluate(()=>localStorage.getItem('refosActiveEventId')),'MS');
+  await right.evaluate(()=>{window.authMessages=[];window.authChannel=new BroadcastChannel('supabase-auth-test');window.authChannel.onmessage=event=>window.authMessages.push(event.data);});
   await left.evaluate(()=>{localStorage.removeItem('auth-test');localStorage.removeItem('refosActiveEventId');const channel=new BroadcastChannel('supabase-auth-test');channel.postMessage('SIGNED_OUT');channel.close();});
   await right.waitForTimeout(150);
-  assert.deepEqual(await right.evaluate(()=>window.authMessages||[]),[]);
+  assert.deepEqual(await right.evaluate(()=>window.authMessages),[]);
   assert.equal(await right.evaluate(()=>localStorage.getItem('auth-test')),'right-login');
   assert.equal(await right.evaluate(()=>localStorage.getItem('refosActiveEventId')),'MS');
   const separate=await app.evaluate(({BrowserWindow})=>{const win=BrowserWindow.getAllWindows().find(win=>win.getTitle().includes('Two Events'));const [a,b]=win.contentView.children;return a.webContents.session!==b.webContents.session;});
