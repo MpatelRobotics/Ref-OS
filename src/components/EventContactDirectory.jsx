@@ -4,13 +4,14 @@ import { Contact, GripVertical, Pencil, Plus, Trash2, X } from "lucide-react";
 
 export default function EventContactDirectory({ contacts, canEdit, onSave, onClose }) {
   const blank = () => ({ role: "", name: "", phone: "", email: "", location: "", notes: "" });
-  const [draft, setDraft] = useState(() => (contacts || []).map((c) => ({ ...blank(), ...c })));
+  const editableContacts=()=> (contacts||[]).filter(c=>!c._permanent);
+  const [draft, setDraft] = useState(() => editableContacts().map((c) => ({ ...blank(), ...c })));
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error,setError]=useState("");
   const editBaseline=useRef([]);
   useEffect(() => {
-    if (!editing) setDraft((contacts || []).map((c) => ({ ...blank(), ...c })));
+    if (!editing) setDraft(editableContacts().map((c) => ({ ...blank(), ...c })));
   }, [contacts, editing]);
 
   const [dragIndex, setDragIndex] = useState(null);
@@ -70,7 +71,7 @@ export default function EventContactDirectory({ contacts, canEdit, onSave, onClo
       <div className="flex-1 overflow-y-auto">
         <div className="max-w-2xl mx-auto p-4 space-y-3">
           {canEdit && !editing && (
-            <button onClick={() => {editBaseline.current=(contacts||[]).map(c=>({...c}));setError("");setEditing(true);}} className="w-full rounded-xl bg-[#0D0F32] text-white px-4 py-3 font-semibold flex items-center justify-center gap-2">
+            <button onClick={() => {editBaseline.current=editableContacts().map(c=>({...c}));setError("");setEditing(true);}} className="w-full rounded-xl bg-[#0D0F32] text-white px-4 py-3 font-semibold flex items-center justify-center gap-2">
               <Pencil size={17}/> Edit directory
             </button>
           )}
@@ -80,13 +81,16 @@ export default function EventContactDirectory({ contacts, canEdit, onSave, onClo
               <>
                 {(contacts || []).map((c, i) => (
               <div key={i} className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4">
-                <div className="text-xs uppercase tracking-wide font-bold text-[#D7212B]">{c.role || "Event contact"}</div>
+                <div className="text-xs uppercase tracking-wide font-bold text-[#D7212B]">{c._permanent ? 'Contact' : c.role || "Event contact"}</div>
                 <div className="text-lg font-bold text-slate-900 dark:text-slate-100">{c.name || "Name not set"}</div>
                 <div className="mt-2 space-y-1 text-sm text-slate-600 dark:text-slate-300">
+                  {c.person&&<div className="font-semibold">{c.person} · {c.role}</div>}
                   {c.nickname && <div><b>Nickname:</b> {c.nickname}</div>}
                   {c.location && <div><b>Location:</b> {c.location}</div>}
                   {c.phone && <div><b>Phone:</b> <a className="underline" href={`tel:${c.phone}`}>{c.phone}</a></div>}
                   {c.email && <div><b>Email:</b> <a className="underline" href={`mailto:${c.email}`}>{c.email}</a></div>}
+                  {c.instagram&&<div><b>Instagram:</b> <a className="underline" href={`https://www.instagram.com/${encodeURIComponent(c.instagram)}/`} target="_blank" rel="noopener noreferrer">@{c.instagram}</a></div>}
+                  {c.discord&&<div><b>Discord:</b> @{c.discord}</div>}
                   {c.notes && <div><b>Notes:</b> {c.notes}</div>}
                 </div>
               </div>
@@ -142,7 +146,7 @@ export default function EventContactDirectory({ contacts, canEdit, onSave, onClo
               <button onClick={() => setDraft((cur) => [...cur, blank()])} className="w-full rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-600 px-4 py-3 font-semibold flex items-center justify-center gap-2"><Plus size={17}/> Add contact</button>
               {error && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{error}</p>}
               <div className="grid grid-cols-2 gap-2">
-                <button onClick={() => { setDraft((contacts || []).map((c) => ({ ...blank(), ...c }))); setEditing(false); }} className="rounded-xl border px-4 py-3 font-semibold">Cancel</button>
+                <button onClick={() => { setDraft(editableContacts().map((c) => ({ ...blank(), ...c }))); setEditing(false); }} className="rounded-xl border px-4 py-3 font-semibold">Cancel</button>
                 <button disabled={busy} onClick={save} className="rounded-xl bg-[#D7212B] text-white px-4 py-3 font-semibold disabled:opacity-50">{busy ? "Saving…" : "Save directory"}</button>
               </div>
               </fieldset>

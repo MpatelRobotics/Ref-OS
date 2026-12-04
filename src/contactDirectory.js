@@ -1,4 +1,8 @@
 // Keep automatic profiles separate from saved edits and explicit directory removals.
+export const REFOS_CONTACT=Object.freeze({name:'REF-OS',person:'Maharshi Patel',role:'Developer',phone:'732-850-5961',email:'refos.app@gmail.com',instagram:'refos.fyi',discord:'mpatel_ref',_volunteerUserId:'refos-service',_permanent:true});
+export function withPermanentRefosContact(contacts=[]){
+ return [{...REFOS_CONTACT},...contacts.filter(contact=>volunteerDirectoryKey(contact)!=='refos-service'&&!(contact.name==='REF-OS'&&contact.role==='Developer'))];
+}
 export function directoryState(value,legacy=[]) {
  return Array.isArray(value)?{contacts:value,hiddenVolunteerIds:[]}:
  value&&Array.isArray(value.contacts)?{contacts:value.contacts,hiddenVolunteerIds:value.hiddenVolunteerIds||[]}:

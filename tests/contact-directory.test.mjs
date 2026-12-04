@@ -1,7 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildContactDirectory,saveContactDirectory} from '../src/contactDirectory.js';
+import {buildContactDirectory,saveContactDirectory,withPermanentRefosContact} from '../src/contactDirectory.js';
 const profiles=[{userId:'one',fullName:'Maharshi Patel',nickname:'Maharshi',role:'Admin'},{userId:'two',fullName:'Maharshi Patel',nickname:'Maharshi',role:'Developer'}];
+test('permanent REF-OS contact survives removals and replaces duplicate generated profiles',()=>{
+ const cards=withPermanentRefosContact(buildContactDirectory({contacts:[],hiddenVolunteerIds:['refos-service']},[{userId:'refos-service',nickname:'REF-OS',fullName:'REF-OS',role:'Developer'}]));
+ assert.equal(cards.length,1);assert.equal(cards[0].person,'Maharshi Patel');assert.equal(cards[0].email,'refos.app@gmail.com');assert.equal(cards[0].instagram,'refos.fyi');assert.equal(cards[0].discord,'mpatel_ref');assert.equal(cards[0].phone,'732-850-5961');
+ assert.equal(withPermanentRefosContact([...cards,{name:'REF-OS',role:'Developer'}]).length,1);
+ assert.equal(withPermanentRefosContact([{name:'Event Partner'}]).length,2);
+});
 test('deleted auto-generated cards stay deleted across profile refreshes and reload',()=>{
  const before=buildContactDirectory(null,profiles);
  const saved=saveContactDirectory(null,[before[1]],['one']);

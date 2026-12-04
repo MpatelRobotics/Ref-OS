@@ -92,7 +92,7 @@ import AutoEventDates from "./components/AutoEventDates.jsx";
 import UserGuide from "./components/UserGuide.jsx";
 import MainUserGuide from "./components/MainUserGuide.jsx";
 import AboutFounder from "./components/AboutFounder.jsx";
-import {buildContactDirectory,saveContactDirectory} from "./contactDirectory.js";
+import {buildContactDirectory,saveContactDirectory,withPermanentRefosContact} from "./contactDirectory.js";
 import EventContactDirectory from "./components/EventContactDirectory.jsx";
 import LoginScreen from "./auth/LoginScreen.jsx";
 import NameScreen from "./auth/NameScreen.jsx";
@@ -2204,7 +2204,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
     }
     return latest;
   })();
-  const eventContacts = buildContactDirectory(eventSettings?.contact_directory?.value,[...latestVolunteerContacts.values()],legacyContacts);
+  const eventContacts = withPermanentRefosContact(buildContactDirectory(eventSettings?.contact_directory?.value,[...latestVolunteerContacts.values()],legacyContacts));
 
   useEffect(() => {
     if (!ready || !currentUserId || !meName || !meFullName) return;
