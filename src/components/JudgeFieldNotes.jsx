@@ -1,0 +1,47 @@
+import React,{useEffect,useId,useRef,useState} from 'react';
+import {createPortal} from 'react-dom';
+import {MessageSquare,X} from 'lucide-react';
+import {uuid} from '../uuid.js';
+import {submitJudgeFieldNote,listJudgeFieldNotes} from '../judgeFieldNotes.js';
+const input='mt-1 block w-full min-h-[44px] rounded-lg border border-slate-300 bg-white p-2.5 text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100';
+
+export function JudgeFieldNoteButton({eventId,sessionId,divisionId,meName,teams=[],matchRef='',defaultContext='match',submit=submitJudgeFieldNote}){
+ const [open,setOpen]=useState(false),[notice,setNotice]=useState('');const trigger=useRef();
+ return <div className="min-w-0">
+  <button ref={trigger} type="button" onClick={()=>{setNotice('');setOpen(true);}} className="w-full min-h-[72px] text-left rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2.5 dark:border-indigo-800 dark:bg-indigo-950/30"><span className="flex items-center gap-1.5 text-xs font-bold text-indigo-800 dark:text-indigo-200"><MessageSquare size={15}/>Field note to judges</span><span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">Send a positive or negative observation</span></button>
+  {notice&&<p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{notice}</p>}
+  {open&&createPortal(<JudgeFieldNoteForm {...{eventId,sessionId,divisionId,meName,teams,matchRef,defaultContext,submit}} onClose={()=>{setOpen(false);trigger.current?.focus();}} onSaved={()=>{setOpen(false);setNotice('Field note sent to judges.');trigger.current?.focus();}}/>,document.body)}
+ </div>;
+}
+function JudgeFieldNoteForm({eventId,sessionId,divisionId,meName,teams,matchRef,defaultContext,submit,onClose,onSaved}){
+ const [id]=useState(uuid),[contextType,setContextType]=useState(defaultContext),[team,setTeam]=useState(''),[submitter,setSubmitter]=useState(meName||''),[match,setMatch]=useState(matchRef),[sentiment,setSentiment]=useState(''),[note,setNote]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const listId=useId(),form=useRef();
+ useEffect(()=>{const listener=event=>{
+  if(event.key==='Escape'&&!busy)onClose();
+  if(event.key==='Tab'){const nodes=[...form.current.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled)')];if(!nodes.length){event.preventDefault();return;}const first=nodes[0],last=nodes.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}
+ };document.addEventListener('keydown',listener);return()=>document.removeEventListener('keydown',listener);},[busy,onClose]);
+ const save=async event=>{event.preventDefault();if(busy)return;setBusy(true);setError('');try{await submit({id,eventId,sessionId,divisionId,team:team.trim().toUpperCase(),submitter:submitter.trim(),matchRef:contextType==='non_match'?'':match.trim(),contextType,sentiment,note:note.trim()});onSaved();}catch(err){setError(err?.message||'Could not send. Your note is still in this form; reconnect and try again.');}finally{setBusy(false);}};
+ return <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-3"><form ref={form} role="dialog" aria-modal="true" aria-labelledby="judge-field-note-title" onSubmit={save} className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 text-slate-900 shadow-xl dark:bg-slate-800 dark:text-slate-100 space-y-4">
+  <div className="flex items-center gap-3"><h2 id="judge-field-note-title" className="flex-1 text-lg font-bold">Field note to judges</h2><button type="button" aria-label="Close field note" disabled={busy} onClick={onClose} className="min-h-[44px] min-w-[44px] grid place-items-center"><X/></button></div>
+  <p className="text-sm text-slate-600 dark:text-slate-300">Only admins, developers and judge advisors can read submitted notes. Internet is required to send.</p>
+  <fieldset disabled={busy} className="space-y-4">
+  <label className="block text-sm font-semibold">Team number<input autoFocus required maxLength={20} list={listId} className={input} value={team} onChange={event=>setTeam(event.target.value.toUpperCase())}/><datalist id={listId}>{teams.map(row=><option key={row.number} value={row.number}>{row.name}</option>)}</datalist></label>
+  <label className="block text-sm font-semibold">Submitted by<input required maxLength={120} className={input} value={submitter} onChange={event=>setSubmitter(event.target.value)}/></label>
+  <label className="block text-sm font-semibold">Activity<select className={input} value={contextType} onChange={event=>{setContextType(event.target.value);setMatch(event.target.value==='match'?matchRef:'');}}><option value="match">Match</option><option value="non_match">Non-match</option><option value="skills">Skills</option></select></label>
+  {contextType!=='non_match'&&<label className="block text-sm font-semibold">{contextType==='skills'?'Skills run (optional)':'Match number (optional)'}<input maxLength={80} placeholder={contextType==='skills'?'e.g. Driver Skills run 2':'e.g. Q12 or R16-1'} className={input} value={match} onChange={event=>setMatch(event.target.value)}/></label>}
+  <label className="block text-sm font-semibold">Note type<select required className={input} value={sentiment} onChange={event=>setSentiment(event.target.value)}><option value="">Select positive or negative</option><option value="positive">Positive</option><option value="negative">Negative</option></select></label>
+  <div><label htmlFor={`${listId}-note`} className="block text-sm font-semibold">Notes</label><textarea id={`${listId}-note`} required maxLength={8000} rows={5} className={input} value={note} onChange={event=>setNote(event.target.value)}/></div>
+  </fieldset>
+  {error&&<p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{error}</p>}
+  <div className="flex gap-3"><button type="button" disabled={busy} onClick={onClose} className="min-h-[44px] rounded-lg border px-4">Cancel</button><button disabled={busy||!team.trim()||!submitter.trim()||!sentiment||!note.trim()} className="min-h-[44px] flex-1 rounded-lg bg-indigo-700 px-4 font-semibold text-white disabled:opacity-50">{busy?'Sending…':'Send field note'}</button></div>
+ </form></div>;
+}
+
+export function JudgeFieldNotes({eventId,sessionId,divisionId,divisions=[],list=listJudgeFieldNotes}){
+ const [rows,setRows]=useState([]),[error,setError]=useState(''),[loading,setLoading]=useState(true);
+ useEffect(()=>{let active=true,flight=false;const load=async()=>{if(flight)return;flight=true;try{const notes=await list({eventId,sessionId,divisionId});if(active){setRows(notes);setError('');}}catch(err){if(active){setRows([]);setError(err?.message||'Could not load field notes.');}}finally{flight=false;if(active)setLoading(false);}};
+ setRows([]);setLoading(true);void load();const timer=setInterval(()=>{if(!document.hidden)void load();},15000);window.addEventListener('focus',load);return()=>{active=false;clearInterval(timer);window.removeEventListener('focus',load);};},[eventId,sessionId,divisionId,list]);
+ return <details className="mb-4 rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800"><summary className="min-h-[48px] cursor-pointer p-4 font-bold">Field notes to judges{!loading&&!error?` (${rows.length})`:''}</summary><div className="space-y-3 px-4 pb-4">
+  {loading?<p role="status">Loading field notes…</p>:error?<p role="alert" className="text-red-700 dark:text-red-300">{error}</p>:!rows.length?<p>No field notes submitted.</p>:rows.map(row=><article key={row.id} className="rounded-lg border border-slate-200 p-3 dark:border-slate-700"><div className="flex flex-wrap items-center gap-2"><strong>{row.team}</strong><span className={`rounded-full px-2 py-1 text-xs font-semibold ${row.sentiment==='positive'?'bg-emerald-100 text-emerald-900':'bg-amber-100 text-amber-900'}`}>{row.sentiment==='positive'?'Positive':'Negative'}</span><span className="text-sm">{row.context_type==='non_match'?'Non-match':row.context_type==='skills'?`Skills${row.match_ref?' - '+row.match_ref:''}`:row.match_ref?`Match ${row.match_ref}`:'Match'}</span></div>{row.division_id>0&&<p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{divisions.find(division=>Number(division.id)===row.division_id)?.name||`Division ${row.division_id}`}</p>}<p className="mt-2 whitespace-pre-wrap break-words">{row.note}</p><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Submitted by {row.submitted_by} · {new Date(row.created_at).toLocaleString()}</p></article>)}
+ </div></details>;
+}

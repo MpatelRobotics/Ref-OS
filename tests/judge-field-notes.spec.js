@@ -1,0 +1,24 @@
+import {test,expect} from '@playwright/test';
+async function mount(page){
+ await page.route('**/judge-notes-test',route=>route.fulfill({contentType:'text/html',body:`<meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div><script type="module">
+ import '/@vite/client';import '/src/index.css';import R from '/@react-refresh';R.injectIntoGlobalHook(window);window.$RefreshReg$=()=>{};window.$RefreshSig$=()=>(t)=>t;window.__vite_plugin_react_preamble_installed__=true;
+ const React=(await import('/node_modules/.vite/deps/react.js')).default,DOM=(await import('/node_modules/.vite/deps/react-dom_client.js')).default;
+ const {JudgeFieldNoteButton,JudgeFieldNotes}=await import('/src/components/JudgeFieldNotes.jsx');
+ window.sent=[];window.fail=false;
+ function Harness(){const[version,setVersion]=React.useState(0);return React.createElement('main',null,React.createElement(JudgeFieldNoteButton,{eventId:'event-one',sessionId:null,divisionId:1,meName:'Field Ref',teams:[{number:'123A',name:'Test team'}],matchRef:'Q6',submit:async row=>{if(window.fail)throw Error('Connection unavailable');window.sent.push(row);setVersion(v=>v+1);}}),React.createElement(JudgeFieldNotes,{key:version,eventId:'event-one',divisionId:1,list:async()=>window.sent.map(row=>({id:row.id,team:row.team,submitted_by:row.submitter,context_type:row.contextType,match_ref:row.matchRef,sentiment:row.sentiment,note:row.note,created_at:new Date().toISOString()}))}));}
+ DOM.createRoot(document.getElementById('root')).render(React.createElement(Harness));</script>`}));await page.goto('/judge-notes-test');
+}
+test('field note supports optional match, skills and non-match; failed save retains draft',async({page})=>{
+ await mount(page);await page.getByRole('button',{name:/Field note to judges/}).click();
+ await expect(page.getByLabel('Submitted by')).toHaveValue('Field Ref');await expect(page.getByLabel('Match number (optional)')).toHaveValue('Q6');
+ await page.getByLabel('Team number').fill('123a');await page.getByLabel('Activity').selectOption('non_match');
+ await expect(page.getByLabel('Match number (optional)')).toHaveCount(0);
+ await page.getByLabel('Activity').selectOption('skills');await expect(page.getByLabel('Skills run (optional)')).toHaveValue('');
+ await page.getByLabel('Skills run (optional)').fill('Driver Skills run 2');await page.getByLabel('Note type').selectOption('positive');await page.getByLabel('Notes',{exact:true}).fill('Helped another team prepare.');
+ await page.evaluate(()=>window.fail=true);await page.getByRole('button',{name:'Send field note',exact:true}).click();await expect(page.getByRole('alert')).toHaveText('Connection unavailable');await expect(page.getByLabel('Notes',{exact:true})).toHaveValue('Helped another team prepare.');
+ await page.evaluate(()=>window.fail=false);await page.getByRole('button',{name:'Send field note',exact:true}).click();await expect(page.getByRole('status')).toHaveText('Field note sent to judges.');
+ const saved=await page.evaluate(()=>window.sent[0]);expect(saved).toMatchObject({team:'123A',submitter:'Field Ref',contextType:'skills',matchRef:'Driver Skills run 2',divisionId:1});
+ await page.getByText('Field notes to judges (1)',{exact:true}).click();await expect(page.getByText('Helped another team prepare.',{exact:true})).toBeVisible();await expect(page.getByText('Skills - Driver Skills run 2',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:/Field note to judges/}).click();await page.getByLabel('Team number').fill('123A');await page.getByLabel('Activity').selectOption('non_match');await page.getByLabel('Note type').selectOption('negative');await page.getByLabel('Notes',{exact:true}).fill('Observation outside a match.');await page.getByRole('button',{name:'Send field note',exact:true}).click();
+ expect(await page.evaluate(()=>window.sent[1])).toMatchObject({contextType:'non_match',matchRef:'',sentiment:'negative'});
+});

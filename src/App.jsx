@@ -1,3 +1,4 @@
+import {JudgeFieldNoteButton,JudgeFieldNotes} from "./components/JudgeFieldNotes.jsx";
 import {isFullDeveloper,fixedDeveloperIdentity} from "./developerIdentity.js";
 import {zipTiePhotoTeams,multiConfigurationTeams} from "./robotStartWarnings.js";
 import RobotReferenceOptions from "./components/RobotReferenceOptions.jsx";
@@ -4819,7 +4820,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
           <TeamDetail team={teams.find((t) => t.number === openTeam)} viols={viols.filter((v) => v.team === openTeam)} record={isIQ ? undefined : teamRecords[openTeam]}
             onLog={highlanderDemoLocked ? undefined : () => setLogFor(openTeam)} onDeleteViolation={deleteViolation} onEditViolation={setEditing} canManageViolation={(v) => !highlanderDemoLocked && (adminUnlocked || !!currentUserId && v.byUserId === currentUserId)} onDeleteTeam={deleteTeam} canDeleteTeam={adminUnlocked && !highlanderDemoLocked} watch={teamWatch[openTeam] || []} meName={meName} onAddWatch={addWatchNote} onRemoveWatch={removeWatchNote} onOpenPhoto={setLightbox} emcee={isEmcee} />
         ) : openMatch ? (
-          <MatchDetail configurationWarnings={configurationWarnings} zipTiePhotos={zipTiePhotos} isIQ={isIQ} tmTimes={eventSettings?.tm_match_times?.value?.rows||[]} eventTimezone={eventSettings?.event_timezone?.value?.zone||'UTC'} tmActivity={eventSettings?.tm_field_activity?.value} match={matches[openMatch]} matches={matches} teamName={teamNameMap} teamRank={teamRankMap} teamWatch={teamWatch} viols={viols} onNav={setOpenMatch} fieldNames={fieldNames}
+          <MatchDetail judgeNoteContext={!isEmcee&&!isInspection&&!highlanderDemoLocked?{eventId,sessionId:leagueSessionId,divisionId,meName,teams}:null} configurationWarnings={configurationWarnings} zipTiePhotos={zipTiePhotos} isIQ={isIQ} tmTimes={eventSettings?.tm_match_times?.value?.rows||[]} eventTimezone={eventSettings?.event_timezone?.value?.zone||'UTC'} tmActivity={eventSettings?.tm_field_activity?.value} match={matches[openMatch]} matches={matches} teamName={teamNameMap} teamRank={teamRankMap} teamWatch={teamWatch} viols={viols} onNav={setOpenMatch} fieldNames={fieldNames}
             fieldLog={fieldLog} fieldResetChecks={fieldResetChecks} onVerifyFieldReset={verifyFieldResetQuadrant} onResetFieldReset={resetFieldResetMatch}
             onAddField={addFieldLog} onRemoveField={removeFieldLog} meName={meName} canDelete={adminUnlocked}
             onLogTeam={highlanderDemoLocked ? undefined : (n) => { const m = matches[openMatch]; setLogFor(n); setLogMatch(m ? { phase: m.phase, num: m.num } : null); }} onOpenPhoto={setLightbox} onDeleteViolation={deleteViolation} onEditViolation={setEditing} canManageViolation={(v) => !highlanderDemoLocked && (adminUnlocked || !!currentUserId && v.byUserId === currentUserId)} emcee={isEmcee} />
@@ -4839,7 +4840,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
         ) : view === "judging" ? (
           <>
           <ExcellenceEligibility teams={teams} skills={eventSettings?.skills_rankings?.value?.rows||[]}/>
-          <JudgingView noms={noms} viols={viols} teamName={teamNameMap} finalists={finalists} rankOrder={eventSettings?.judging_rank_order?.value || {}} canReorder={adminUnlocked} onMoveRank={moveJudgingRank} emcee={isEmcee}
+          <JudgingView judgeNoteSubmit={!isEmcee&&!isInspection&&!highlanderDemoLocked?<JudgeFieldNoteButton eventId={eventId} sessionId={leagueSessionId} divisionId={divisionId} meName={meName} teams={teams} defaultContext="non_match"/>:null} judgeNotes={(adminUnlocked||isJudge)?<JudgeFieldNotes divisions={divisionCatalog} key={`${eventId}:${leagueSessionId||""}:${divisionId}`} eventId={eventId} sessionId={leagueSessionId} divisionId={divisionId}/>:null} noms={noms} viols={viols} teamName={teamNameMap} finalists={finalists} rankOrder={eventSettings?.judging_rank_order?.value || {}} canReorder={adminUnlocked} onMoveRank={moveJudgingRank} emcee={isEmcee}
             onToggleFinalist={(award, team) => (isJudge ? toggleFinalist(award, team) : requireAdmin(() => toggleFinalist(award, team)))}
             onNominate={(award) => setNominating(award || "sportsmanship")} onDeleteNom={removeNomination}
             onExport={isEmcee ? undefined : () => (isJudge ? exportNominations() : requireAdmin(exportNominations))} />
@@ -6197,7 +6198,7 @@ function AwpChecker({ onSave }) {
 const REPLAY_REASONS = ["Field fault", "Scoring or timer issue", "Match started incorrectly", "Safety interruption", "External interference", "Other"];
 
 // Match workspace: teams, scores, violations, and permitted field operations.
-function MatchDetail({ configurationWarnings = {}, zipTiePhotos = {}, isIQ=false, tmTimes=[], eventTimezone='UTC', tmActivity, match, matches, teamName, teamRank = {}, teamWatch = {}, viols, onNav, onLogTeam, onOpenPhoto, onDeleteViolation, onEditViolation, canManageViolation, fieldLog = [], fieldResetChecks = [], onVerifyFieldReset, onResetFieldReset, onAddField, onRemoveField, meName, canDelete, emcee, fieldNames = DEFAULT_FIELD_NAMES }) {
+function MatchDetail({ judgeNoteContext, configurationWarnings = {}, zipTiePhotos = {}, isIQ=false, tmTimes=[], eventTimezone='UTC', tmActivity, match, matches, teamName, teamRank = {}, teamWatch = {}, viols, onNav, onLogTeam, onOpenPhoto, onDeleteViolation, onEditViolation, canManageViolation, fieldLog = [], fieldResetChecks = [], onVerifyFieldReset, onResetFieldReset, onAddField, onRemoveField, meName, canDelete, emcee, fieldNames = DEFAULT_FIELD_NAMES }) {
   const league = useContext(LeagueUiContext);
   const [toOpen, setToOpen] = useState(false);
   const [toAlliance, setToAlliance] = useState("red");
@@ -6380,7 +6381,8 @@ function MatchDetail({ configurationWarnings = {}, zipTiePhotos = {}, isIQ=false
             <p className="text-[11px] text-slate-500 dark:text-slate-400">Quick status before moving on from {heading}.</p>
           </div>
         </div>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+        <div className={`grid grid-cols-2 ${judgeNoteContext&&!isIQ?"lg:grid-cols-5":"lg:grid-cols-4"} gap-2`}>
+          {judgeNoteContext&&<JudgeFieldNoteButton key={m.id} {...judgeNoteContext} matchRef={heading}/>}
           {!isIQ && <>
           <button type="button" disabled={isElim} onClick={() => { setAwpOpen(true); setFieldResetOpen(false); setReplayOpen(false); setTimeout(() => document.getElementById(`match-operations-${m.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }} className={`w-full text-left rounded-lg border px-3 py-2.5 transition hover:-translate-y-0.5 hover:shadow-sm disabled:hover:translate-y-0 disabled:hover:shadow-none ${isElim ? "border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900/40 cursor-not-allowed" : awpEntry ? "border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/30" : "border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30"}`}>
             <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400"><ClipboardCheck size={13} /> AWP</div>
@@ -7213,7 +7215,7 @@ const AWARDS = [
 ];
 const G_RULE = /^G[1-5]$/i;
 
-function JudgingView({ noms, viols, teamName, finalists, rankOrder = {}, canReorder = false, onMoveRank, onToggleFinalist, onNominate, onDeleteNom, onExport, emcee }) {
+function JudgingView({ judgeNoteSubmit, judgeNotes, noms, viols, teamName, finalists, rankOrder = {}, canReorder = false, onMoveRank, onToggleFinalist, onNominate, onDeleteNom, onExport, emcee }) {
   const league = useContext(LeagueUiContext);
   const [award, setAward] = useState("sportsmanship");
   const [openTeam, setOpenTeam] = useState(null);
@@ -7240,6 +7242,8 @@ function JudgingView({ noms, viols, teamName, finalists, rankOrder = {}, canReor
   return (
     <>
       {league && <p className="mb-4 text-sm text-slate-600 dark:text-slate-300">Nominations carry over from earlier league sessions. Showing nominations through {league.session.name}.</p>}
+      {judgeNoteSubmit&&<div className="mb-4">{judgeNoteSubmit}</div>}
+      {judgeNotes}
       {onExport && noms.length > 0 && (
         <div className="flex justify-end mb-2">
           <button onClick={onExport} className="inline-flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg px-3 py-1.5"><Download size={15} /> Export nominations</button>
