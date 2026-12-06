@@ -757,7 +757,7 @@ const VERIFIED_ACCESS_PREFIX = "refosVerifiedAccess:";
 const VERIFIED_ACCESS_MAX_AGE = 18 * 60 * 60 * 1000;
 function rememberVerifiedAccess(eventId, access) {
   try {
-    if (access?.role) localStorage.setItem(VERIFIED_ACCESS_PREFIX + eventId, JSON.stringify({ role: access.role, developer: access.developer || false, userId: access.userId || null, at: Date.now() }));
+    if (access?.role) localStorage.setItem(VERIFIED_ACCESS_PREFIX + eventId, JSON.stringify({ role: access.role, developer: access.developer || false,globalAdmin:!!access.globalAdmin, userId: access.userId || null, at: Date.now() }));
     else localStorage.removeItem(VERIFIED_ACCESS_PREFIX + eventId);
   } catch {}
 }
@@ -822,6 +822,7 @@ export default function App() {
   // True only when the server says this device's sign-in for the selected event came from the
   // Developer (Super Admin) path. Never stored on the device; re-read from the server.
   const [developer, setDeveloper] = useState(false);
+  const [globalAdmin,setGlobalAdmin]=useState(false);
   const [lockNotice, setLockNotice] = useState("");
   const [accessChecked, setAccessChecked] = useState(false);
   const [identityChecked, setIdentityChecked] = useState(false);
@@ -849,7 +850,7 @@ export default function App() {
   const [meFullName, setMeFullName] = useState(() => readIdentity(activeEventId).fullName || "");
   const [mePhone, setMePhone] = useState(() => readIdentity(activeEventId).phone || "");
   // Full developer access uses its fixed identity. NJ-scoped access uses a personal event profile.
-  const who = isDemoEvent(activeEventId) ? DEMO_IDENTITY : isFullDeveloper(developer) ? fixedDeveloperIdentity(developer) : { nickname: meName, fullName: meFullName, phone: mePhone };
+  const who = isDemoEvent(activeEventId) ? DEMO_IDENTITY : globalAdmin ? {nickname:"GLOBAL",fullName:"GLOBAL",phone:""} : isFullDeveloper(developer) ? fixedDeveloperIdentity(developer) : { nickname: meName, fullName: meFullName, phone: mePhone };
   const [event, setEvent] = useState(null);
   const [loadErr, setLoadErr] = useState(false);
   const [eventLoadAttempt,setEventLoadAttempt]=useState(0);
@@ -930,7 +931,7 @@ export default function App() {
     setUnlocked(false);
     setDeviceLock(readDeviceLock(eventId));
     setLockNotice("");
-    setDeveloper(false);
+    setDeveloper(false);setGlobalAdmin(false);
     setActiveEventId(eventId);
   };
 
@@ -951,7 +952,7 @@ export default function App() {
     clearVerifiedAccess();
     setDeviceLock(null);
     setLockNotice("");
-    setDeveloper(false);
+    setDeveloper(false);setGlobalAdmin(false);
     let keepDeveloper=developer;
     try { keepDeveloper=keepDeveloper||await api.hasDeveloperSession(); } catch {}
     if(!keepDeveloper)try { await api.clearAccessSession(); } catch {}
@@ -974,7 +975,7 @@ export default function App() {
           sessionStorage.removeItem("refosAdmin");
           setUnlocked(false);
           setDeviceLock(lockRecord);
-          setDeveloper(false);
+          setDeveloper(false);setGlobalAdmin(false);
           return;
         }
         let access;
@@ -992,6 +993,7 @@ export default function App() {
         const serverRole = access?.role || null;
         if (!live) return;
         setDeveloper(serverRole === "admin" ? access?.developer || false : false);
+        setGlobalAdmin(serverRole === "admin" && !!access?.globalAdmin);
         if (serverRole) {
           const roleText = String(serverRole || "").trim().toLowerCase();
           const uiRole = serverRole === "admin" ? "ref" : roleText.includes("inspection") ? "inspection" : roleText.includes("judge") ? "judge" : roleText.includes("emcee") ? "emcee" : "ref";
@@ -1013,7 +1015,7 @@ export default function App() {
           localStorage.removeItem("unlocked");
           localStorage.removeItem("refosRole");
           sessionStorage.removeItem("refosAdmin");
-          setDeveloper(false);
+          setDeveloper(false);setGlobalAdmin(false);
           setUnlocked(false);
         }
       } finally {
@@ -1033,7 +1035,7 @@ export default function App() {
       setIdentityChecked(false);
       return;
     }
-    if(isFullDeveloper(developer)||isDemoEvent(activeEventId)){
+    if(globalAdmin||isFullDeveloper(developer)||isDemoEvent(activeEventId)){
       setIdentityChecked(true);
       return;
     }
@@ -1065,7 +1067,7 @@ export default function App() {
       }
     })();
     return () => { live = false; };
-  }, [unlocked, activeEventId, developer]);
+  }, [unlocked, activeEventId, developer,globalAdmin]);
 
   useEffect(() => {
     if (!unlocked || !who.nickname) return;
@@ -1094,7 +1096,7 @@ export default function App() {
 
   // `developerSession` is true only when the server-side Developer check (or the server's own
   // sign-in row) says so; it is never derived from the typed code, a name, or device storage.
-  const unlock = (r, admin, serverRole, credential = "", developerSession = false) => {
+  const unlock = (r, admin, serverRole, credential = "", developerSession = false,globalSession = false) => {
     const roleText = String(r || serverRole || "").trim().toLowerCase();
     const uiRole = roleText.includes("inspection") ? "inspection" : roleText.includes("judge") ? "judge" : roleText.includes("emcee") ? "emcee" : "ref";
     const enteredCode = String(credential || "").trim().toUpperCase();
@@ -1109,13 +1111,14 @@ export default function App() {
     setDeviceLock(null);
     setLockNotice("");
     setDeveloper(serverRole === "admin" ? developerSession || false : false);
+    setGlobalAdmin(serverRole === "admin" && globalSession);
     if(developerSession === "NJ"){setMeName("");setMeFullName("");setMePhone("");}
     setRole(uiRole);
     setUnlocked(true);
   };
 
   const saveIdentity = async ({ nickname, fullName, phone = "" }) => {
-    if (isFullDeveloper(developer)) return; // Full developer identity is fixed; NJ users create their own profile.
+    if (globalAdmin||isFullDeveloper(developer)) return; // Full developer identity is fixed; NJ users create their own profile.
     const cleanNickname = String(nickname || "").trim();
     const cleanFullName = String(fullName || "").trim();
     if (activeEventId === EVENT_ID) {
@@ -1149,7 +1152,7 @@ export default function App() {
     clearVerifiedAccess();
     setDeviceLock(null);
     setLockNotice("");
-    setDeveloper(false);
+    setDeveloper(false);setGlobalAdmin(false);
 
     await api.clearAccessSession();
   }, []);
@@ -1168,7 +1171,7 @@ export default function App() {
     sessionStorage.removeItem("refosAdmin");
     setDeviceLock(record);
     setLockNotice("");
-    setDeveloper(false);
+    setDeveloper(false);setGlobalAdmin(false);
     setUnlocked(false);
     setIdentityChecked(false);
     setEvent(null);
@@ -1203,7 +1206,7 @@ export default function App() {
       setLockNotice("This device's previous sign-in is no longer valid. Enter an access code to continue.");
       return { ok: false };
     }
-    unlock(check.role, check.role === "admin", check.role, "", check.developer || false);
+    unlock(check.role, check.role === "admin", check.role, "", check.developer || false,!!check.globalAdmin);
     return { ok: true };
   };
 
@@ -1244,7 +1247,7 @@ export default function App() {
       await chooseAnotherEvent();
     }} />;
   if (!identityChecked) return <FullPage>Checking volunteer profile…</FullPage>;
-  if (!isDemoEvent(activeEventId) && !isFullDeveloper(developer) && (!meName || !meFullName)) return <NameScreen onIdentity={saveIdentity} />;
+  if (!isDemoEvent(activeEventId) && !globalAdmin && !isFullDeveloper(developer) && (!meName || !meFullName)) return <NameScreen onIdentity={saveIdentity} />;
   if (loadErr) return (
     <FullPage>
       <div className="max-w-sm">
@@ -1256,7 +1259,7 @@ export default function App() {
   );
   if (!event) return <FullPage>Loading…</FullPage>;
 
-  const renderTracker = (league = null) => <Tracker key={`${event.id}:${syncMode}${league ? `:${league.session.id}` : ""}`} league={league} initialEvent={event} meName={who.nickname} meFullName={who.fullName} mePhone={who.phone} isDeveloper={developer} role={role} theme={theme} onToggleTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} textScale={textScale} onCycleTextSize={cycleTextSize} onEditName={saveIdentity} onLock={lock} onLockToEventLogin={lockToEventLogin} onChooseEvent={chooseAnotherEvent}
+  const renderTracker = (league = null) => <Tracker key={`${event.id}:${syncMode}${league ? `:${league.session.id}` : ""}`} league={league} initialEvent={event} meName={who.nickname} meFullName={who.fullName} mePhone={who.phone} isDeveloper={developer} isGlobalAdmin={globalAdmin} role={role} theme={theme} onToggleTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} textScale={textScale} onCycleTextSize={cycleTextSize} onEditName={saveIdentity} onLock={lock} onLockToEventLogin={lockToEventLogin} onChooseEvent={chooseAnotherEvent}
     onEventArchived={() => setArchivedNoticeId(event.id)} onArchivedBySelf={chooseAnotherEvent}
     onEventFormatChanged={(updated) => setEvent((current) => ({ ...current, ...(updated || {}), format: "league" }))} />;
   // League events choose (or follow) a session before the workspace opens. Tournaments are unchanged.
@@ -1816,7 +1819,7 @@ function Tracker(props) {
   </EventTmSync>;
 }
 // Event workspace: state and actions belong to the selected event, division, and league session.
-function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divisionSelector=null, onSaveDivisions, onDiscoverTmDivisions, league = null, initialEvent, meName, meFullName, mePhone, isDeveloper = false, role, theme, onToggleTheme, textScale, onCycleTextSize, onEditName, onLock, onLockToEventLogin, onChooseEvent, onEventArchived, onArchivedBySelf, onEventFormatChanged }) {
+function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divisionSelector=null, onSaveDivisions, onDiscoverTmDivisions, league = null, initialEvent, meName, meFullName, mePhone, isDeveloper = false, isGlobalAdmin = false, role, theme, onToggleTheme, textScale, onCycleTextSize, onEditName, onLock, onLockToEventLogin, onChooseEvent, onEventArchived, onArchivedBySelf, onEventFormatChanged }) {
   // League events: this workspace is bound to ONE league session (league.session). Session-scoped
   // reads and writes are limited to it by api.js; null for Tournament events.
   const leagueSessionId = league?.session?.id || null;
@@ -2133,7 +2136,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
   // is an Admin that the server marked as signed in through the Developer path.
   const myRole = isInspection ? "Inspection" : isEmcee ? "Emcee" : isJudge ? "Judge Advisor" : adminUnlocked ? (isDeveloper ? "Developer" : "Admin") : "Referee";
   // The Developer identity is fixed, so its profile editor never opens.
-  const openIdentityEditor = () => { if (!isFullDeveloper(isDeveloper)) setShowIdentity(true); };
+  const openIdentityEditor = () => { if (!isGlobalAdmin&&!isFullDeveloper(isDeveloper)) setShowIdentity(true); };
 
   const openCommandCenterTool = (openTool) => {
     setShowCommandCenter(false);
@@ -2211,14 +2214,14 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
     if (!ready || !currentUserId || !meName || !meFullName) return;
     const profile = {
       // A Developer sign-in keeps ONE directory entry (fixed key) instead of one per session.
-      userId: isFullDeveloper(isDeveloper) ? (isDeveloper === "REF-OS" ? "refos-service" : "refos-developer") : currentUserId,
+      userId: isGlobalAdmin ? "refos-global-admin" : isFullDeveloper(isDeveloper) ? (isDeveloper === "REF-OS" ? "refos-service" : "refos-developer") : currentUserId,
       nickname: meName.trim(),
       fullName: meFullName.trim(),
       role: myRole,
       phone: String(mePhone || "").trim(),
     };
     const signature = JSON.stringify(profile);
-    const storageKey = `refosVolunteerContactSynced:${eventId}:${isFullDeveloper(isDeveloper) ? (isDeveloper === "REF-OS" ? "refos-service" : "refos-developer") : currentUserId}`;
+    const storageKey = `refosVolunteerContactSynced:${eventId}:${isGlobalAdmin ? "refos-global-admin" : isFullDeveloper(isDeveloper) ? (isDeveloper === "REF-OS" ? "refos-service" : "refos-developer") : currentUserId}`;
     try { if (localStorage.getItem(storageKey) === signature) return; } catch {}
     let cancelled = false;
     api.addFieldLog(eventId, { kind: "volunteer_contact", note: signature, by: meName })
