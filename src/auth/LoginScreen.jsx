@@ -188,7 +188,8 @@ function LoginScreenForm({ eventId, eventName, branding = null, onUnlock, onChoo
             )}
             <p className="text-sm text-slate-600 text-center">Enter the 4 character access code provided by event leadership.</p>
             <div className="relative flex justify-center gap-3 my-5 rounded-xl focus-within:ring-2 focus-within:ring-blue-500 focus-within:ring-offset-4">
-              <input aria-label="Event access code" type="text" inputMode="text" autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} autoFocus value={code} disabled={checkingCode}
+              <input aria-label="Event access code" type="text" inputMode="none" autoComplete="off" autoCapitalize="characters" spellCheck={false} value={code}
+                onFocus={event => { if (window.matchMedia("(pointer: coarse)").matches) event.currentTarget.blur(); }} disabled={checkingCode}
                 onChange={e=>updateTypedCode(e.target.value)} onPaste={e=>{e.preventDefault();updateTypedCode(e.clipboardData.getData('text'));}}
                 onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();if(code.length===4)void submitCode();}}}
                 className="absolute inset-0 z-10 w-full h-full opacity-0 cursor-text" />
