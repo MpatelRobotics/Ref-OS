@@ -1,0 +1,38 @@
+import {test,expect} from '@playwright/test';
+for (const developer of [false,true]) test(`team history, elimination stage and ${developer?'developer':'admin'} panel access`,async({page})=>{
+ await page.route('https://example.supabase.co/**',route=>route.fulfill({contentType:'application/json',body:'[]'}));
+ await page.route('**/src/api.js*',async route=>{
+  const response=await route.fetch();let source=await response.text();
+  if(developer) source=source.replace('return { role: "ref", serverRole: "admin", isAdmin: true };','return {role:"ref",serverRole:"admin",isAdmin:true,developer:"NJ"};');
+  source=source.replace('export async function listEventSettings(eventId) {','export async function listEventSettings(eventId) { return {tm_field_activity:{value:{updatedAt:Date.now(),fieldSets:[{id:"fixture",name:"Main",fields:[]}]}}};');
+  source=source.replace('export async function listTeams(eventId) {','export async function listTeams(eventId) { return ["123A","456B","789C","900D"].map(number=>({number,name:"Team "+number,photoKeys:[]}));');
+  source=source.replace('export async function listMatches(eventId, { strict = false } = {}) {','export async function listMatches(eventId, { strict = false } = {}) { return [{id:"1",phase:"qual",num:1,red:["123A","456B"],blue:["789C","900D"],field:"Field 1"}];');
+  source=source.replace('export async function listAlliances(eventId) {','export async function listAlliances(eventId) { return [{seed:1,teams:["123A","456B"]}];');
+  await route.fulfill({response,body:source});
+ });
+ await page.goto('/?page=events');await page.getByRole('button',{name:'Expand all',exact:true}).click();await page.getByRole('button',{name:/Highlander Summit/}).first().click();await page.getByRole('button',{name:'Staff login',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Admin login',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Sign in as Developer with passkey',exact:true})).toHaveCount(0);
+ await page.getByRole('textbox',{name:'Event access code',exact:true}).fill('1A23');
+ await page.getByPlaceholder('e.g. Maharshi').fill('Tester');await page.getByPlaceholder('Required for exports').nth(0).fill('Test');await page.getByPlaceholder('Required for exports').nth(1).fill('Referee');await page.getByRole('button',{name:'Start logging',exact:true}).click();await page.getByRole('button',{name:'Close Quick Start'}).click();
+ await page.getByRole('button',{name:'Matches',exact:true}).click();
+ await expect(page.getByText('Live fields',{exact:false})).toHaveCount(developer?1:0);
+ await page.getByRole('button').filter({hasText:'123A'}).first().click();
+ await expect(page.getByRole('button',{name:'View team history',exact:true})).toHaveCount(4);
+ await expect(page.getByRole('button',{name:'+ Log',exact:true})).toHaveCount(4);
+ await page.getByRole('button',{name:'+ Log',exact:true}).first().click();await expect(page.getByRole('heading',{name:'New violation',exact:true})).toBeVisible();await page.getByRole('button',{name:'Cancel',exact:true}).click();
+ await page.getByRole('button',{name:'View team history',exact:true}).first().click();
+ await expect(page.getByRole('button',{name:'Back to Match',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Back to Match',exact:true}).click();
+ await expect(page.getByRole('button',{name:'View team history',exact:true})).toHaveCount(4);
+ await page.getByRole('button',{name:'View team history',exact:true}).first().click();await page.goBack();
+ await expect(page.getByRole('button',{name:'View team history',exact:true})).toHaveCount(4);
+ await page.goForward();await expect(page.getByRole('button',{name:'Back to Match',exact:true})).toBeVisible();await page.goBack();
+ await page.getByRole('button',{name:'Back to Matches',exact:true}).click();
+ await page.getByRole('button',{name:'Robots',exact:true}).click();
+ await expect(page.getByText('TM check-in status',{exact:false})).toHaveCount(developer?1:0);
+ await expect(page.getByText('Robot changes & inspection follow-ups',{exact:true})).toHaveCount(developer?1:0);
+ await page.getByRole('tab',{name:'Elimination Inspection',exact:true}).click();
+ await expect(page.getByRole('button').filter({hasText:'123A'})).toBeVisible();
+ await expect(page.getByRole('button').filter({hasText:'789C'})).toHaveCount(0);
+ });

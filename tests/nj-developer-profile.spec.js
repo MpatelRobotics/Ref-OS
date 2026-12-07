@@ -10,8 +10,7 @@ test('NJ developer login requires a personal profile and uses it instead of the 
  await page.route('https://example.supabase.co/**',route=>route.fulfill({contentType:'application/json',body:'[]'}));
  await page.goto('/?page=events');await page.getByRole('button',{name:'Expand all',exact:true}).click();
  await page.getByRole('button',{name:/Highlander Summit/}).first().click();
- await page.getByRole('button',{name:'Staff login',exact:true}).click();await page.getByRole('button',{name:'Admin login',exact:true}).click();
- await page.getByPlaceholder('Admin password').fill('test-admin');await page.getByRole('button',{name:'Enter',exact:true}).click();
+ await page.getByRole('button',{name:'Staff login',exact:true}).click();await page.getByRole('textbox',{name:'Event access code',exact:true}).fill('1A23');
  expect(instrumented).toBe(true);
  await expect(page.getByPlaceholder('e.g. Maharshi')).toBeVisible();
  await page.getByPlaceholder('e.g. Maharshi').fill('NJ Volunteer');

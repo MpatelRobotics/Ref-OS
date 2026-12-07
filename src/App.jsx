@@ -1,3 +1,4 @@
+import {inspectionTeam, eliminationTeams, inspectionAngle} from "./eliminationInspection.js";
 import {JudgeFieldNoteButton,JudgeFieldNotes} from "./components/JudgeFieldNotes.jsx";
 import {isFullDeveloper,fixedDeveloperIdentity} from "./developerIdentity.js";
 import {zipTiePhotoTeams,multiConfigurationTeams} from "./robotStartWarnings.js";
@@ -1931,12 +1932,44 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
   const [openTeam, setOpenTeam] = useState(null);
   const [openMatch, setOpenMatch] = useState(null);
   const [openRobot, setOpenRobot] = useState(null);
+  const [robotStage, setRobotStage] = useState("regular");
+  const matchHistoryScroll = useRef(0);
+  // Same-document history keeps device Back inside the current event workspace.
+  const detailNavigation = useRef(null);
+  detailNavigation.current = { openTeam, openMatch, openRobot, view };
+  useEffect(() => {
+    const back = event => {
+      const restored = event.state?.refosWorkspace;
+      if (restored?.eventId === eventId && restored.divisionId === divisionId) {
+        setOpenTeam(restored.openTeam); setOpenMatch(restored.openMatch); setOpenRobot(restored.openRobot); setView(restored.view);
+        return;
+      }
+      const state = detailNavigation.current;
+      if (state.openTeam) { setOpenTeam(null); if (state.openMatch) requestAnimationFrame(() => window.scrollTo({top:matchHistoryScroll.current,behavior:"instant"})); }
+      else if (state.openRobot) setOpenRobot(null);
+      else if (state.openMatch) setOpenMatch(null);
+    };
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, [eventId, divisionId, setView]);
+  useEffect(() => {
+    if (window.history.state?.refosWorkspace?.eventId === eventId) window.history.replaceState({...window.history.state,refosWorkspace:{eventId,divisionId,openTeam,openMatch,openRobot,view}}, "");
+  }, [eventId,divisionId,openTeam,openMatch,openRobot,view]);
+  const pushDetailHistory = () => {
+    const current = {...window.history.state,refosWorkspace:{eventId,divisionId,...detailNavigation.current}};
+    window.history.replaceState(current, "");
+    window.history.pushState({...current,refosDetail:true}, "");
+  };
+  const closeDetail = () => { if (window.history.state?.refosDetail) window.history.back(); else if (openTeam) setOpenTeam(null); else {setOpenMatch(null);setOpenRobot(null);} };
+  const viewMatchTeamHistory = number => { matchHistoryScroll.current=window.scrollY; pushDetailHistory(); setOpenTeam(number); };
+  useLayoutEffect(() => { if (!openTeam && openMatch && matchHistoryScroll.current) window.scrollTo({top:matchHistoryScroll.current,behavior:"instant"}); }, [openTeam]);
   const [iqPhase, setIqPhase] = useState("qual");
   const matchListState = useRef({});
   const listScroll = useRef(null);
   const hasListDetail = Boolean(openTeam || openMatch || openRobot);
   const openListDetail = (setDetail, id) => {
     if (!hasListDetail) listScroll.current = { view, top: window.scrollY };
+    pushDetailHistory();
     setDetail(id);
   };
   const openTeamFromList = id => openListDetail(setOpenTeam, id);
@@ -4409,7 +4442,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
       <header className="refos-header sticky top-0 z-20" style={brand.accentSource === "saved" ? {"--ref-header-accent":brand.accent} : undefined}>
         <div className="refos-header-inner mx-auto px-4 py-3 flex items-center gap-3">
           {(openTeam || openMatch || openRobot) ? (
-            <button onClick={() => { setOpenTeam(null); setOpenMatch(null); setOpenRobot(null); }} aria-label={`Back to ${openTeam ? "Teams" : openRobot ? "Robots" : "Matches"}`} className="refos-back-button refos-back-button-on-dark">
+            <button onClick={closeDetail} aria-label={`Back to ${openTeam ? (openMatch ? "Match" : "Teams") : openRobot ? "Robots" : "Matches"}`} className="refos-back-button refos-back-button-on-dark">
               <ChevronLeft size={22} /><span>Back</span>
             </button>
           ) : (
@@ -4816,19 +4849,19 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
           <div><dt>Match schedule</dt><dd>{Object.keys(matches).length}<span> matches</span></dd></div>
           {!isJudge && !isEmcee && <div><dt>Shared log</dt><dd>{viols.length}<span> entries</span></dd></div>}
         </dl>}
-        {view==='robots'&&!openTeam&&!openMatch&&!openRobot&&<EventOperations key={`${divisionId}:${leagueSessionId||''}:${view}`} eventId={eventId} sessionId={leagueSessionId} division={divisionId} divisions={divisionCatalog} area="robots" onRows={setOperationRows} teams={teams} canManage={adminUnlocked&&!highlanderDemoLocked} canInspect={!isJudge&&!isEmcee&&!highlanderDemoLocked} canJudge={isJudge&&!highlanderDemoLocked}/> }
-        {view === 'matches' && <TmFieldActivity value={eventSettings?.tm_field_activity?.value} />}
+        {isDeveloper&&view==='robots'&&!openTeam&&!openMatch&&!openRobot&&<EventOperations key={`${divisionId}:${leagueSessionId||''}:${view}`} eventId={eventId} sessionId={leagueSessionId} division={divisionId} divisions={divisionCatalog} area="robots" onRows={setOperationRows} teams={teams} canManage={adminUnlocked&&!highlanderDemoLocked} canInspect={!isJudge&&!isEmcee&&!highlanderDemoLocked} canJudge={isJudge&&!highlanderDemoLocked}/> }
+        {isDeveloper && view === 'matches' && <TmFieldActivity value={eventSettings?.tm_field_activity?.value} />}
 
         {openTeam ? (
           <TeamDetail team={teams.find((t) => t.number === openTeam)} viols={viols.filter((v) => v.team === openTeam)} record={isIQ ? undefined : teamRecords[openTeam]}
-            onLog={highlanderDemoLocked ? undefined : () => setLogFor(openTeam)} onDeleteViolation={deleteViolation} onEditViolation={setEditing} canManageViolation={(v) => !highlanderDemoLocked && (adminUnlocked || !!currentUserId && v.byUserId === currentUserId)} onDeleteTeam={deleteTeam} canDeleteTeam={adminUnlocked && !highlanderDemoLocked} watch={teamWatch[openTeam] || []} meName={meName} onAddWatch={addWatchNote} onRemoveWatch={removeWatchNote} onOpenPhoto={setLightbox} emcee={isEmcee} />
+            onLog={highlanderDemoLocked ? undefined : () => {setLogFor(openTeam); const m=matches[openMatch];setLogMatch(m?{phase:m.phase,num:m.num}:null);}} onDeleteViolation={deleteViolation} onEditViolation={setEditing} canManageViolation={(v) => !highlanderDemoLocked && (adminUnlocked || !!currentUserId && v.byUserId === currentUserId)} onDeleteTeam={deleteTeam} canDeleteTeam={adminUnlocked && !highlanderDemoLocked} watch={teamWatch[openTeam] || []} meName={meName} onAddWatch={addWatchNote} onRemoveWatch={removeWatchNote} onOpenPhoto={setLightbox} emcee={isEmcee} />
         ) : openMatch ? (
-          <MatchDetail judgeNoteContext={!isEmcee&&!isInspection&&!highlanderDemoLocked?{eventId,sessionId:leagueSessionId,divisionId,meName,teams}:null} configurationWarnings={configurationWarnings} zipTiePhotos={zipTiePhotos} isIQ={isIQ} tmTimes={eventSettings?.tm_match_times?.value?.rows||[]} eventTimezone={eventSettings?.event_timezone?.value?.zone||'UTC'} tmActivity={eventSettings?.tm_field_activity?.value} match={matches[openMatch]} matches={matches} teamName={teamNameMap} teamRank={teamRankMap} teamWatch={teamWatch} viols={viols} onNav={setOpenMatch} fieldNames={fieldNames}
+          <MatchDetail onViewTeamHistory={viewMatchTeamHistory} judgeNoteContext={!isEmcee&&!isInspection&&!highlanderDemoLocked?{eventId,sessionId:leagueSessionId,divisionId,meName,teams}:null} configurationWarnings={configurationWarnings} zipTiePhotos={zipTiePhotos} isIQ={isIQ} tmTimes={eventSettings?.tm_match_times?.value?.rows||[]} eventTimezone={eventSettings?.event_timezone?.value?.zone||'UTC'} tmActivity={eventSettings?.tm_field_activity?.value} match={matches[openMatch]} matches={matches} teamName={teamNameMap} teamRank={teamRankMap} teamWatch={teamWatch} viols={viols} onNav={setOpenMatch} fieldNames={fieldNames}
             fieldLog={fieldLog} fieldResetChecks={fieldResetChecks} onVerifyFieldReset={verifyFieldResetQuadrant} onResetFieldReset={resetFieldResetMatch}
             onAddField={addFieldLog} onRemoveField={removeFieldLog} meName={meName} canDelete={adminUnlocked}
             onLogTeam={highlanderDemoLocked ? undefined : (n) => { const m = matches[openMatch]; setLogFor(n); setLogMatch(m ? { phase: m.phase, num: m.num } : null); }} onOpenPhoto={setLightbox} onDeleteViolation={deleteViolation} onEditViolation={setEditing} canManageViolation={(v) => !highlanderDemoLocked && (adminUnlocked || !!currentUserId && v.byUserId === currentUserId)} emcee={isEmcee} />
         ) : openRobot ? (
-          <RobotDetail key={`${eventId}:${leagueSessionId || ""}:${openRobot}`} eventId={eventId} sessionId={leagueSessionId} onReferenceSaved={row=>setRobotStartRows(current=>[...current.filter(item=>item.id!==row.id),row])} meName={meName} canEditAttendance={!isJudge&&!isEmcee&&!highlanderDemoLocked} requiredRobotPhotos={requiredRobotPhotos} isIQ={isIQ} team={teams.find((t) => t.number === openRobot)} onAddPhoto={addRobotPhoto} onRemovePhoto={removeRobotPhoto} onRemovePendingPhoto={removePendingRobotPhoto} onOpenPhoto={setLightbox} canTakePhotos={!isEmcee} canDeletePhotos={!isInspection && !isEmcee} />
+          <RobotDetail key={`${eventId}:${leagueSessionId || ""}:${openRobot}`} eventId={eventId} sessionId={leagueSessionId} onReferenceSaved={row=>setRobotStartRows(current=>[...current.filter(item=>item.id!==row.id),row])} meName={meName} canEditAttendance={!isJudge&&!isEmcee&&!highlanderDemoLocked} requiredRobotPhotos={requiredRobotPhotos} isIQ={isIQ} team={inspectionTeam(teams.find((t) => t.number === openRobot), robotStage, divisionId)} elimination={robotStage === "elimination"} onAddPhoto={(number,data,angle)=>addRobotPhoto(number,data,inspectionAngle(angle,robotStage,divisionId))} onRemovePhoto={removeRobotPhoto} onRemovePendingPhoto={removePendingRobotPhoto} onOpenPhoto={setLightbox} canTakePhotos={!isEmcee} canDeletePhotos={!isInspection && !isEmcee} />
         ) : view === "lost-found" ? (
           <LostFoundBoard embedded key={eventId} eventId={eventId} eventName={event?.name || "Current event"} meName={meName} canManage={adminUnlocked}/>
         ) : view === "matches" ? (
@@ -4839,7 +4872,15 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
             <IQMatches key={`iq-matches-${eventId}-${leagueSessionId || ""}`} target={`${event?.name || "Event"}${league ? " · " + league.sessionName(leagueSessionId) : ""}`} finals={iqPhase === "final"} tiebreaks={iqTiebreaks} onSaveTiebreak={saveIqTiebreak} matches={matches} teams={teams} query={query} setQuery={setQuery} onOpen={openMatchFromList} canEdit={adminUnlocked} onImport={importIQRows} onCreateFinals={importIQRows} renderMatches={rows=><MatchList zipTiePhotos={zipTiePhotos} isIQ fixedTab={iqPhase} remembered={matchListState} matches={Object.fromEntries(rows.map(row=>[row.id,row]))} teamName={teamNameMap} teamRank={teamRankMap} viols={viols.filter(v => !league || (v.sessionId || league.legacySessionId) === leagueSessionId)} fieldLog={fieldLog} query={query} setQuery={setQuery} onOpen={openMatchFromList} canAdd={false} emcee={isEmcee} fieldNames={fieldNames} />} parseCSV={parseCSV} />
           </> : <MatchList zipTiePhotos={zipTiePhotos} remembered={matchListState} tmTimes={eventSettings?.tm_match_times?.value?.rows||[]} eventTimezone={eventSettings?.event_timezone?.value?.zone||'UTC'} tmActivity={eventSettings?.tm_field_activity?.value} matches={matches} teamName={teamNameMap} teamRank={teamRankMap} viols={viols.filter(v => !league || (v.sessionId || league.legacySessionId) === leagueSessionId)} fieldLog={fieldLog} query={query} setQuery={setQuery} onOpen={openMatchFromList} canAdd={adminUnlocked && !highlanderDemoLocked} onAddMatch={() => requireAdmin(() => setAddMatchOpen(true))} emcee={isEmcee} fieldNames={fieldNames} />
         ) : view === "robots" ? (
-          <><RobotCheckIn teams={scheduleTeams.scheduled} checkIn={eventSettings?.tm_check_in?.value} onOpen={openRobotFromList} /><RobotList followups={operationRows.filter(r=>r.kind==='inspection-followup'&&r.payload.status==='open'&&(r.session_id||null)===(leagueSessionId||null)&&(r.division_id===0||r.division_id===divisionId))} requiredRobotPhotos={requiredRobotPhotos} isIQ={isIQ} teams={scheduleTeams.scheduled} query={query} setQuery={setQuery} onOpen={openRobotFromList} /><UnscheduledTeams teams={scheduleTeams.unscheduled} query={query} onOpen={openRobotFromList} robots /></>
+          <>
+            <div className="mb-4 flex gap-2" role="tablist" aria-label="Robot inspection stages">
+              {[["regular","Robots"],["elimination","Elimination Inspection"]].map(([key,label])=><button key={key} role="tab" aria-selected={robotStage===key} onClick={()=>{setRobotStage(key);setQuery("");}} className={`min-h-11 rounded-lg border px-4 font-semibold ${robotStage===key?"bg-slate-900 text-white":"bg-white dark:bg-slate-800"}`}>{label}</button>)}
+            </div>
+            {robotStage==="elimination" && <p className="mb-4 text-sm">Take a fresh set of robot pictures for teams in the saved alliance selection. Original inspection pictures are kept separately.</p>}
+            {isDeveloper && <RobotCheckIn teams={scheduleTeams.scheduled} checkIn={eventSettings?.tm_check_in?.value} onOpen={openRobotFromList} />}
+            {robotStage==="elimination" && !eliminationTeams(teams,alliances).length ? <Empty title="Awaiting alliance selection" sub="Confirmed alliance teams will appear after the official alliances are saved or synced."/> : <RobotList followups={isDeveloper ? operationRows.filter(r=>r.kind==='inspection-followup'&&r.payload.status==='open'&&(r.session_id||null)===(leagueSessionId||null)&&(r.division_id===0||r.division_id===divisionId)) : []} requiredRobotPhotos={requiredRobotPhotos} isIQ={isIQ} teams={(robotStage==="elimination"?eliminationTeams(teams,alliances):scheduleTeams.scheduled).map(team=>inspectionTeam(team,robotStage,divisionId))} query={query} setQuery={setQuery} onOpen={openRobotFromList} />}
+            {robotStage==="regular" && <UnscheduledTeams teams={scheduleTeams.unscheduled} query={query} onOpen={openRobotFromList} robots />}
+          </>
         ) : view === "judging" ? (
           <>
           <ExcellenceEligibility teams={teams} skills={eventSettings?.skills_rankings?.value?.rows||[]}/>
@@ -4880,7 +4921,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
         ) : view === "awp" ? (
           isIQ ? <p>AWP is a V5 tool. IQ teamwork has no autonomous win point.</p> : <AWPHistory fieldLog={fieldLog} matches={matches} viols={viols} canSeeFieldComparison={adminUnlocked} fieldNames={fieldNames} />
         ) : view === "alliances" ? (
-          isIQ ? <IQMatches key={`iq-finals-${eventId}-${leagueSessionId || ""}`} target={`${event?.name || "Event"}${league ? " · " + league.sessionName(leagueSessionId) : ""}`} finals matches={matches} teams={teams} query={query} setQuery={setQuery} onOpen={openMatchFromList} canEdit={adminUnlocked} onImport={importIQRows} onCreateFinals={importIQRows} renderMatches={rows=><MatchList zipTiePhotos={zipTiePhotos} isIQ matches={Object.fromEntries(rows.map(row=>[row.id,row]))} teamName={teamNameMap} teamRank={teamRankMap} viols={viols.filter(v => !league || (v.sessionId || league.legacySessionId) === leagueSessionId)} fieldLog={fieldLog} query={query} setQuery={setQuery} onOpen={openMatchFromList} canAdd={false} emcee={isEmcee} fieldNames={fieldNames} />} parseCSV={parseCSV} /> : <AllianceSelection tmActivity={eventSettings?.tm_field_activity?.value} onOpenMatch={id => { setOpenMatch(id); setView("matches"); }} matches={matches} finalsBestOf={event?.finalsBestOf} onImport={() => allianceFileRef.current?.click()} canImport={adminUnlocked && !isJudge && !highlanderDemoLocked} canEditBracket={!bracketSaving && !isJudge && !isEmcee && !highlanderDemoLocked} onSetWinner={setMatchWinner} />
+          isIQ ? <IQMatches key={`iq-finals-${eventId}-${leagueSessionId || ""}`} target={`${event?.name || "Event"}${league ? " · " + league.sessionName(leagueSessionId) : ""}`} finals matches={matches} teams={teams} query={query} setQuery={setQuery} onOpen={openMatchFromList} canEdit={adminUnlocked} onImport={importIQRows} onCreateFinals={importIQRows} renderMatches={rows=><MatchList zipTiePhotos={zipTiePhotos} isIQ matches={Object.fromEntries(rows.map(row=>[row.id,row]))} teamName={teamNameMap} teamRank={teamRankMap} viols={viols.filter(v => !league || (v.sessionId || league.legacySessionId) === leagueSessionId)} fieldLog={fieldLog} query={query} setQuery={setQuery} onOpen={openMatchFromList} canAdd={false} emcee={isEmcee} fieldNames={fieldNames} />} parseCSV={parseCSV} /> : <AllianceSelection tmActivity={isDeveloper ? eventSettings?.tm_field_activity?.value : undefined} onOpenMatch={id => { setOpenMatch(id); setView("matches"); }} matches={matches} finalsBestOf={event?.finalsBestOf} onImport={() => allianceFileRef.current?.click()} canImport={adminUnlocked && !isJudge && !highlanderDemoLocked} canEditBracket={!bracketSaving && !isJudge && !isEmcee && !highlanderDemoLocked} onSetWinner={setMatchWinner} />
         ) : (
           <>
             {!!event?.quals && (
@@ -6201,7 +6242,7 @@ function AwpChecker({ onSave }) {
 const REPLAY_REASONS = ["Field fault", "Scoring or timer issue", "Match started incorrectly", "Safety interruption", "External interference", "Other"];
 
 // Match workspace: teams, scores, violations, and permitted field operations.
-function MatchDetail({ judgeNoteContext, configurationWarnings = {}, zipTiePhotos = {}, isIQ=false, tmTimes=[], eventTimezone='UTC', tmActivity, match, matches, teamName, teamRank = {}, teamWatch = {}, viols, onNav, onLogTeam, onOpenPhoto, onDeleteViolation, onEditViolation, canManageViolation, fieldLog = [], fieldResetChecks = [], onVerifyFieldReset, onResetFieldReset, onAddField, onRemoveField, meName, canDelete, emcee, fieldNames = DEFAULT_FIELD_NAMES }) {
+function MatchDetail({ onViewTeamHistory, judgeNoteContext, configurationWarnings = {}, zipTiePhotos = {}, isIQ=false, tmTimes=[], eventTimezone='UTC', tmActivity, match, matches, teamName, teamRank = {}, teamWatch = {}, viols, onNav, onLogTeam, onOpenPhoto, onDeleteViolation, onEditViolation, canManageViolation, fieldLog = [], fieldResetChecks = [], onVerifyFieldReset, onResetFieldReset, onAddField, onRemoveField, meName, canDelete, emcee, fieldNames = DEFAULT_FIELD_NAMES }) {
   const league = useContext(LeagueUiContext);
   const [toOpen, setToOpen] = useState(false);
   const [toAlliance, setToAlliance] = useState("red");
@@ -6300,12 +6341,15 @@ function MatchDetail({ judgeNoteContext, configurationWarnings = {}, zipTiePhoto
         {teams.map((n,index) => {
           const s = stat[n];
           return (
-            <button key={n} onClick={emcee || !onLogTeam ? undefined : () => onLogTeam(n)} className={`w-full bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-left ${emcee ? "cursor-default" : "hover:border-slate-300 dark:border-slate-600"}`}>
-              <div className="flex items-center gap-2">
+            <div key={n} className={`w-full bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-left ${emcee ? "cursor-default" : "hover:border-slate-300 dark:border-slate-600"}`}>
+              <div className="flex flex-wrap items-center gap-2">
                 <span className={`font-mono font-bold ${isIQ?(index===0?"text-red-700 dark:text-red-300":"text-blue-700 dark:text-blue-300"):"text-slate-900 dark:text-slate-100"}`}>{n}</span>
                 {teamRank[n] != null && <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-200 dark:border-indigo-800 text-[11px] font-bold shrink-0">Rank {teamRank[n]}</span>}
                 {teamName[n] && <span className="text-sm text-slate-500 dark:text-slate-400 truncate">{teamName[n]}</span>}
-                {!emcee && onLogTeam && <span className="ml-auto text-xs font-semibold text-[#D7212B] flex items-center gap-1 shrink-0"><Plus size={14} /> Log</span>}
+                <div className="ml-auto flex flex-wrap gap-2 shrink-0">
+                  {onViewTeamHistory && <button type="button" onClick={() => onViewTeamHistory(n)} className="min-h-11 rounded-lg border px-3 text-xs font-semibold">View team history</button>}
+                  {!emcee && onLogTeam && <button type="button" onClick={() => onLogTeam(n)} className="min-h-11 rounded-lg px-3 text-xs font-semibold text-[#D7212B]">+ Log</button>}
+                </div>
               </div>
               {isIQ&&<p className={`mt-1 text-xs font-medium ${index===0?"text-red-700 dark:text-red-300":"text-blue-700 dark:text-blue-300"}`}>{iqStartingPosition(index).label}</p>}
               {!emcee && s && s.total > 0 && (
@@ -6328,7 +6372,7 @@ function MatchDetail({ judgeNoteContext, configurationWarnings = {}, zipTiePhoto
                   </div>}
                 </div>
               )}
-            </button>
+            </div>
           );
         })}
       </div>
@@ -7016,7 +7060,7 @@ function robotPhotoAngle(path) {
 }
 
 function robotAngleCount(team, requiredRobotPhotos) {
-  const angles = new Set((team?.photoKeys || []).map(robotPhotoAngle).filter(Boolean));
+  const angles = new Set((team?.photoKeys || []).map(path=>robotPhotoAngle(team?.inspectionStage === "elimination" ? path.replace(/\/elim_d\d+_/, "/") : path)).filter(Boolean));
   (team?._pendingRobotPhotos || []).forEach((photo) => angles.add(photo.angle));
   return normalizeRequiredRobotPhotos(requiredRobotPhotos).filter(key=>angles.has(key)).length;
 }
@@ -7091,7 +7135,7 @@ function LeagueEarlierRobotPhotos({ team, league, onOpenPhoto }) {
 }
 
 // Robot reference: manage required angles, extra photos, and inspection follow-ups.
-function RobotDetail({ eventId, sessionId, onReferenceSaved, meName, canEditAttendance = false, requiredRobotPhotos, isIQ = false, team, onAddPhoto, onRemovePhoto, onRemovePendingPhoto, onOpenPhoto, canTakePhotos = true, canDeletePhotos = true }) {
+function RobotDetail({ elimination = false, eventId, sessionId, onReferenceSaved, meName, canEditAttendance = false, requiredRobotPhotos, isIQ = false, team, onAddPhoto, onRemovePhoto, onRemovePendingPhoto, onOpenPhoto, canTakePhotos = true, canDeletePhotos = true }) {
   const league = useContext(LeagueUiContext);
   const [busy, setBusy] = useState(false);
   const [captureAngle, setCaptureAngle] = useState("");
@@ -7106,7 +7150,7 @@ function RobotDetail({ eventId, sessionId, onReferenceSaved, meName, canEditAtte
   const pendingPhotos = team._pendingRobotPhotos || [];
   const slotData = photoSlots.map((angle) => ({
     ...angle,
-    remote: [...photos].reverse().find((path) => robotPhotoAngle(path) === angle.key) || "",
+    remote: [...photos].reverse().find((path) => robotPhotoAngle(elimination ? path.replace(/\/elim_d\d+_/, "/") : path) === angle.key) || "",
     pending: [...pendingPhotos].reverse().find((photo) => photo.angle === angle.key) || null,
   }));
   const featuredKeys = new Set(slotData.map((slot) => slot.remote).filter(Boolean));
@@ -7157,6 +7201,7 @@ function RobotDetail({ eventId, sessionId, onReferenceSaved, meName, canEditAtte
       {sampleSources.length>0 && <aside className="mb-4 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-950 dark:border-indigo-700 dark:bg-indigo-950 dark:text-indigo-100">Sample reference pictures from real VEX U teams; these are not this fictional team's robot or completed inspection views. Photo sources: {sampleSources.map(photo=><a key={photo.credit} href={photo.source} target="_blank" rel="noreferrer" className="ml-1 underline">{photo.credit}</a>)}</aside>}
 
       <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 mb-4">
+        {elimination && <p className="mb-2 text-sm font-semibold">Elimination Inspection</p>}
         <div className="font-mono font-bold text-2xl text-slate-900 dark:text-slate-100 leading-none">{team.number}</div>
         {team.name && <div className="text-sm text-slate-500 dark:text-slate-400 mt-1">{team.name}</div>}
         <div className={`mt-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${completed === requiredCount ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300" : "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"}`}>
@@ -7165,7 +7210,7 @@ function RobotDetail({ eventId, sessionId, onReferenceSaved, meName, canEditAtte
         <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{requiredCount ? "Required views are configured by the event Admin. Photo completion does not certify inspection." : "All views are optional for this event."}</p>
         {canTakePhotos && <button type="button" onClick={beginSequence} disabled={busy} className="mt-3 w-full rounded-lg bg-[#D7212B] px-3 py-3 text-base font-bold text-white disabled:bg-slate-400"><Camera size={18} className="inline mr-1.5"/>Take pictures in order</button>}
       </div>
-      <RobotReferenceOptions onSaved={onReferenceSaved} eventId={eventId} sessionId={sessionId} team={team.number} meName={meName} canEdit={canEditAttendance}/>
+      {!elimination && <RobotReferenceOptions onSaved={onReferenceSaved} eventId={eventId} sessionId={sessionId} team={team.number} meName={meName} canEdit={canEditAttendance}/>}
       {league&&<LeagueRobotAttendance key={`${league.session.id}:${team.number}`} eventId={league.eventId} sessionId={league.session.id} sessionName={league.session.name} team={team.number} meName={meName} canEdit={canEditAttendance}/>}
       {canTakePhotos && <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; add(file); }} />}
       {canTakePhotos && sequenceIndex >= 0 && createPortal(
@@ -7192,7 +7237,7 @@ function RobotDetail({ eventId, sessionId, onReferenceSaved, meName, canEditAtte
                 : slot.remote ? <Thumb pkey={slot.remote} onOpen={onOpenPhoto} full />
                 : <div className="text-center text-slate-400"><Camera size={28} className="mx-auto mb-1"/><span className="text-xs">No {slot.label.toLowerCase()} picture</span></div>}
               {canDeletePhotos && slot.pending && <button onClick={() => onRemovePendingPhoto(team.number, slot.pending.id)} className="absolute top-1 right-1 refos-destructive-photo rounded-full p-1" title="Remove queued picture"><Trash2 size={13}/></button>}
-              {canDeletePhotos && !slot.pending && slot.remote && <button onClick={() => { if (confirm(`Delete the ${slot.label.toLowerCase()} robot picture?`)) onRemovePhoto(team.number, slot.remote); }} className="absolute top-1 right-1 refos-destructive-photo rounded-full p-1"><Trash2 size={13}/></button>}
+              {canDeletePhotos && !slot.pending && slot.remote && <button aria-label={`Delete ${slot.label.toLowerCase()} robot picture`} onClick={() => { if (confirm(`Delete the ${slot.label.toLowerCase()} robot picture?`)) onRemovePhoto(team.number, slot.remote); }} className="absolute top-1 right-1 refos-destructive-photo rounded-full p-1"><Trash2 size={13}/></button>}
             </div>
             {canTakePhotos && <button onClick={() => chooseAngle(slot.key)} disabled={busy} className="w-full px-3 py-2.5 bg-[#D7212B] text-white text-sm font-bold disabled:bg-slate-400"><Camera size={15} className="inline mr-1.5"/>{busy && captureAngle === slot.key ? "Saving…" : slot.remote || slot.pending ? `Retake ${slot.label}` : `Take ${slot.label}`}</button>}
             {canTakePhotos && slot.key==='configuration' && (slot.remote || slot.pending) && <button type="button" onClick={()=>chooseAngle('configuration')} disabled={busy} className="w-full min-h-[44px] border-t px-3 py-2 text-sm font-semibold">Add another configuration picture</button>}

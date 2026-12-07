@@ -8,7 +8,7 @@ test('REF-OS full access skips personal profile and keeps its own directory iden
  });
  await page.route('https://example.supabase.co/**',route=>route.fulfill({contentType:'application/json',body:'[]'}));
  await page.goto('/?page=events');await page.getByRole('button',{name:'Expand all',exact:true}).click();await page.getByRole('button',{name:/Highlander Summit/}).first().click();
- await page.getByRole('button',{name:'Staff login',exact:true}).click();await page.getByRole('button',{name:'Admin login',exact:true}).click();await page.getByPlaceholder('Admin password').fill('test-admin');await page.getByRole('button',{name:'Enter',exact:true}).click();
+ await page.getByRole('button',{name:'Staff login',exact:true}).click();await page.getByRole('textbox',{name:'Event access code',exact:true}).fill('1A23');
  await expect(page.getByRole('button',{name:'Close Quick Start'})).toBeVisible();await page.getByRole('button',{name:'Close Quick Start'}).click();
  await expect(page.getByPlaceholder('e.g. Maharshi')).toHaveCount(0);
  await page.getByRole('button',{name:'Settings',exact:true}).click();await page.getByRole('button',{name:'Event Command Center',exact:true}).click();

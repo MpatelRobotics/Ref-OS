@@ -6,7 +6,7 @@ async function openEvent(page){
  await page.goto('/?page=events');await page.getByRole('button',{name:'Expand all',exact:true}).click();await page.getByRole('button',{name:/Highlander Summit/}).first().click();await page.getByRole('button',{name:'Staff login',exact:true}).click();
 }
 async function keypadLogin(page,code='1A23'){await openEvent(page);await page.getByRole('textbox',{name:'Event access code',exact:true}).fill(code);}
-async function passwordLogin(page,credential){await openEvent(page);await page.getByRole('button',{name:'Admin login',exact:true}).click();await page.getByPlaceholder('Admin password').fill(credential);await page.getByRole('button',{name:'Enter',exact:true}).click();}
+
 async function finishName(page,first='Alex',last='Referee'){
  await page.getByPlaceholder('e.g. Maharshi').fill(first);await page.getByPlaceholder('Required for exports').nth(0).fill(first);await page.getByPlaceholder('Required for exports').nth(1).fill(last);await page.getByRole('button',{name:'Start logging',exact:true}).click();await page.getByRole('button',{name:'Close Quick Start'}).click();
 }
@@ -15,9 +15,9 @@ async function loginAdmin(page){await keypadLogin(page);await finishName(page,'A
 test('landing explains the app and event selection opens access screen',async({page})=>{await page.goto('/');await expect(page.getByRole('main',{name:'About Ref-OS'})).toBeVisible();await openEvent(page);await expect(page.getByRole('textbox',{name:'Event access code',exact:true})).toBeVisible();});
 
 test("wrong credential stays locked", async ({ page }) => {
-  await passwordLogin(page, "wrong-password");
+  await keypadLogin(page, "9Z99");
   await expect(page.getByText("Incorrect event credential.")).toBeVisible();
-  await expect(page.getByPlaceholder("Admin password")).toBeVisible();
+  await expect(page.getByRole("textbox",{name:"Event access code",exact:true})).toBeVisible();
 });
 
 test("permanent keypad admin code reaches split name entry", async ({ page }) => {

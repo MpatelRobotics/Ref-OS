@@ -58,9 +58,7 @@ test('Features & Help and contextual help open the guide in the real workspace',
   await page.getByRole('button',{name:'Expand all',exact:true}).click();
   await page.getByRole('button', { name: /Highlander Summit/ }).first().click();
   await page.getByRole('button', { name: 'Staff login', exact: true }).click();
-  await page.getByRole('button', { name: 'Admin login', exact: true }).click();
-  await page.getByPlaceholder('Admin password').fill('test-admin');
-  await page.getByRole('button', { name: 'Enter', exact: true }).click();
+  await page.getByRole('textbox',{name:'Event access code',exact:true}).fill('1A23');
   await page.getByPlaceholder('e.g. Maharshi').fill('GuideTester');
   await page.getByPlaceholder('Required for exports').nth(0).fill('Guide');
   await page.getByPlaceholder('Required for exports').nth(1).fill('Tester');
