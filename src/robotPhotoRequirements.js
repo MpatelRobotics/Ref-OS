@@ -1,4 +1,4 @@
-export const ROBOT_PHOTO_SLOTS = [{key:'front',label:'Front'},{key:'side',label:'Side'},{key:'back',label:'Back'},{key:'tag',label:'Inspection Tag'},{key:'lexan',label:'Lexan Diagram'}];
+export const ROBOT_PHOTO_SLOTS = [{key:'front',label:'Front'},{key:'side',label:'Side'},{key:'back',label:'Back'},{key:'top',label:'Top'},{key:'tag',label:'Inspection Tag'},{key:'lexan',label:'Lexan Diagram'}];
 export const DEFAULT_REQUIRED_ROBOT_PHOTOS = ['front','side','back','tag'];
 export function normalizeRequiredRobotPhotos(value){return Array.isArray(value)?ROBOT_PHOTO_SLOTS.filter(s=>value.includes(s.key)).map(s=>s.key):[...DEFAULT_REQUIRED_ROBOT_PHOTOS];}
 export const OPTIONAL_REFERENCE_PHOTOS = [{key:'ziptie',label:'Zip tie / wall start'},{key:'configuration',label:'Configurations / add-ons'}];

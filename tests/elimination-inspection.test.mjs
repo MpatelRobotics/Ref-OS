@@ -28,6 +28,8 @@ test('uploader preserves elimination slot identity and replaces only that stage/
  const path=api.robotPhotoPath('event','123a','elim_d2_front','upload','image/webp','session');
  assert.equal(path,'event/team/123A/s-session/elim_d2_front-upload.webp');
  assert.equal(api.pathAngle(path),'elim_d2_front');
+ assert.equal(api.pathAngle(api.robotPhotoPath('event','123A','top','upload')),'top');
+ assert.equal(api.pathAngle(api.robotPhotoPath('event','123A','elim_d2_top','upload')),'elim_d2_top');
  assert.notEqual(api.pathAngle(path),api.pathAngle('event/team/123A/s-session/front-original.webp'));
  assert.notEqual(api.pathAngle(path),api.pathAngle('event/team/123A/s-session/elim_d1_front-original.webp'));
 });

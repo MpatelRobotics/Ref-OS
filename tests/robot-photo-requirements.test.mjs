@@ -9,3 +9,11 @@ test('wall-start and configuration pictures are optional for every event and nev
   assert.equal(slots.filter(slot=>slot.required).length,normalizeRequiredRobotPhotos(required).length);
  }
 });
+
+test('Top is available in IQ and V5 and can be required without changing existing defaults',()=>{
+ for(const iq of [false,true]) {
+  assert.equal(robotPhotoSlots(undefined,iq).find(slot=>slot.key==='top').required,false);
+  assert.equal(robotPhotoSlots(['top'],iq)[0].key,'top');
+  assert.deepEqual(normalizeRequiredRobotPhotos(['top']),['top']);
+ }
+});

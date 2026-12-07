@@ -7050,7 +7050,7 @@ function OnlineList({ isDeveloper=false, fieldLocations=Object.keys(DEFAULT_FIEL
 
 
 function robotPhotoAngle(path) {
-  const match = String(path || "").match(/\/(front|back|side|tag|lexan|ziptie|configuration)-[^/]+\.(?:jpe?g|webp)$/i);
+  const match = String(path || "").match(/\/(front|back|side|top|tag|lexan|ziptie|configuration)-[^/]+\.(?:jpe?g|webp)$/i);
   return match ? match[1].toLowerCase() : "";
 }
 
