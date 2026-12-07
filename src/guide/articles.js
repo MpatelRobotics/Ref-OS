@@ -323,11 +323,6 @@ add("vex-live-sync", "Sync & Offline", "VEX Events automatic sync", ADMIN,
   "Sync is experimental and VEX publication may lag. Review errors and compare results with TM. Categories that start successfully can keep running if another category fails.",
   ["tm", "matches", "setup"],
   "api vex automatic background scores skills schedules");
-add('team-events', 'Teams & Inspection', 'Registered and past team events', ['Referee','Emcee','Admin','Developer'],
- 'View VEX-reported events alongside the team history.', 'When checking a team’s event schedule.',
- ['Open Teams, then select a team.', 'Find Registered & Past Events. The list loads online and shows upcoming events first, then past events.', 'Use Refresh events for a fresh lookup. V5 event links open the official event page.', 'Previously loaded lists remain available on this device offline. Check the Last checked time.'],
- 'Events from the past year through the next year show their code, date and location.',
- 'The API documents team event associations; this is not proof of registration status or attendance. Missing events may not be exposed by the API. No match or ranking data is changed.', [], 'registered registration upcoming team history vex api offline');
 add('iq-event', 'Getting Started', 'Create a VEX IQ event', ALL,
  'Choose a competition program before creating the event.', 'When creating an IQ, V5RC or VEX U event.',
  ['Choose Create VEX Event and select VEX IQ, V5RC or VEX U. VEX U accepts U / VURC event codes only.', 'Optional VEX lookup detects the program; confirm it matches your event.', 'Enter the name, choose Tournament or League, and finish event creation.', 'For IQ events, open Rules or Features & Help to open the official Level Up 2026–2027 manual version 2.1 online. The IQ Rules screen includes 78 searchable quick-reference descriptions grouped by category.', 'Admins can correct the program in Event Setup & Settings.'],

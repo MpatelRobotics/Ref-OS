@@ -46,7 +46,6 @@ import HighlanderPractice from "./components/HighlanderPractice.jsx";
 import IQRules from "./components/IQRules.jsx";
 import IQManual from "./components/IQManual.jsx";
 import EventProgramChoice, {detectEventProgram, programLabel} from "./components/EventProgramChoice.jsx";
-import TeamRegisteredEvents from "./components/TeamRegisteredEvents.jsx";
 import VexSyncManager from "./components/VexSyncManager.jsx";
 import {EventTmSync,EventTmSyncRegistration,useEventTmSync} from "./components/EventTmSync.jsx";
 import EventOperations from './components/EventOperations';
@@ -5462,7 +5461,6 @@ function TeamDetail({ team, viols, record, onLog, onDeleteViolation, onEditViola
         <ul className="space-y-2">{sorted.map((v) => <ViolationCard key={v.id} v={v} onDelete={onDeleteViolation} onOpenPhoto={onOpenPhoto} onEdit={onEditViolation} canManage={canManageViolation(v)} />)}</ul>
       )}
       </>)}
-      {team && <TeamRegisteredEvents key={team.number} number={team.number} />}
     </>
   );
 }
