@@ -6419,13 +6419,9 @@ function MatchDetail({ onViewTeamHistory, judgeNoteContext, configurationWarning
         <p className="mt-2 text-xs">Check configurations and any reference pictures in Robots before the match.</p>
       </aside>}
       {/* Match readiness: one-glance operational status for the Head Ref. */}
-      <div className="mb-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-3">
-        <div className="flex items-center justify-between gap-2 mb-2.5">
-          <div>
-            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Match readiness</h3>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">Quick status before moving on from {heading}.</p>
-          </div>
-        </div>
+      <details key={`readiness-${m.id}`} className="mb-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-3">
+        <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold text-slate-900 dark:text-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500">Match readiness</summary>
+        <p className="mb-2.5 text-xs text-slate-500 dark:text-slate-400">Quick status before moving on from {heading}.</p>
         <div className={`grid grid-cols-2 ${judgeNoteContext&&!isIQ?"lg:grid-cols-5":"lg:grid-cols-4"} gap-2`}>
           {judgeNoteContext&&<JudgeFieldNoteButton key={m.id} {...judgeNoteContext} matchRef={heading}/>}
           {!isIQ && <>
@@ -6452,7 +6448,7 @@ function MatchDetail({ onViewTeamHistory, judgeNoteContext, configurationWarning
             {replayEntry?.note && <div className="mt-1 text-[11px] font-medium text-amber-800 dark:text-amber-200 leading-snug">{replayEntry.note}</div>}
           </button>
         </div>
-      </div>
+      </details>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
         {isIQ ? <div className="sm:col-span-2"><Alliance label="Teamwork partners" teams={iqTeams(match)} /></div> : <><Alliance label="Red alliance" teams={match.red} color="red" /><Alliance label="Blue alliance" teams={match.blue} color="blue" /></>}

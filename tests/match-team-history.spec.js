@@ -13,11 +13,16 @@ for (const developer of [false,true]) test(`team history, elimination stage and 
  await page.goto('/?page=events');await page.getByRole('button',{name:'Expand all',exact:true}).click();await page.getByRole('button',{name:/Highlander Summit/}).first().click();await page.getByRole('button',{name:'Staff login',exact:true}).click();
  await expect(page.getByRole('button',{name:'Admin login',exact:true})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Sign in as Developer with passkey',exact:true})).toHaveCount(0);
- await page.getByRole('textbox',{name:'Event access code',exact:true}).fill('1A23');
+ for(const key of ['1','A','2','3'])await page.getByRole('button',{name:key,exact:true}).click();
  await page.getByPlaceholder('e.g. Maharshi').fill('Tester');await page.getByPlaceholder('Required for exports').nth(0).fill('Test');await page.getByPlaceholder('Required for exports').nth(1).fill('Referee');await page.getByRole('button',{name:'Start logging',exact:true}).click();await page.getByRole('button',{name:'Close Quick Start'}).click();
  await page.getByRole('button',{name:'Matches',exact:true}).click();
  await expect(page.getByText('Live fields',{exact:false})).toHaveCount(developer?1:0);
  await page.getByRole('button').filter({hasText:'123A'}).first().click();
+ const readiness=page.locator('details').filter({has:page.locator('summary').filter({hasText:'Match readiness'})});
+ await expect(readiness).not.toHaveAttribute('open','');
+ await readiness.locator('summary').click();await expect(readiness).toHaveAttribute('open','');
+ await expect(readiness.getByRole('button',{name:/Field reset/})).toBeVisible();
+ await readiness.locator('summary').click();
  await expect(page.getByRole('button',{name:'View team history',exact:true})).toHaveCount(4);
  await expect(page.getByRole('button',{name:'+ Log',exact:true})).toHaveCount(4);
  await page.getByRole('button',{name:'+ Log',exact:true}).first().click();await expect(page.getByRole('heading',{name:'New violation',exact:true})).toBeVisible();await page.getByRole('button',{name:'Cancel',exact:true}).click();
