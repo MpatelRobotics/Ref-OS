@@ -5748,10 +5748,11 @@ function LogModal({ requiredRobotPhotos, isIQ = false, practice = false, teams, 
                   <span className="text-[11px] text-slate-500 dark:text-slate-400">Robot on file:</span>
                   <div className="mt-1 flex gap-1.5 overflow-x-auto pb-1">
                     {rk.map((k) => {
-                      const slot = robotPhotoSlots(requiredRobotPhotos,isIQ).find((item) => item.key === robotPhotoAngle(k));
+                      const eliminationPicture = /\/elim_d\d+_/.test(k);
+                      const slot = robotPhotoSlots(requiredRobotPhotos,isIQ).find((item) => item.key === robotPhotoAngle(eliminationPicture ? k.replace(/\/elim_d\d+_/, "/") : k));
                       return <div key={k} className={`w-[76px] shrink-0 rounded-md border p-1 text-center ${slot?.required ? "border-amber-400 bg-amber-50 dark:border-amber-600 dark:bg-amber-950/30" : "border-slate-200 bg-white dark:border-slate-600 dark:bg-slate-800"}`}>
                         <div className="flex justify-center"><Thumb pkey={k} onOpen={onOpenPhoto} compact /></div>
-                        <span className="mt-0.5 block break-words text-[10px] font-bold leading-tight text-slate-800 dark:text-slate-100">{slot?.label || "Other view"}</span>
+                        <span className="mt-0.5 block break-words text-[10px] font-bold leading-tight text-slate-800 dark:text-slate-100">{eliminationPicture ? `Elimination inspection - ${slot?.label || "Other view"}` : slot?.label || "Other view"}</span>
                         {slot?.required && <span className="block text-[9px] font-semibold uppercase leading-tight text-amber-700 dark:text-amber-300">Required</span>}
                       </div>;
                     })}
