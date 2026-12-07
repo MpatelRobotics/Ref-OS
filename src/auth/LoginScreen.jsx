@@ -16,7 +16,7 @@ import DeleteEventModal from "../components/modals/DeleteEventModal.jsx";
 // `remembered` ({ role, label }) is set when this device was locked with Lock This Device ->
 // Event Main Page. The label is display only: onUnlockRemembered asks the server to confirm the
 // device's session, event membership, and role before anything opens.
-function LoginScreenForm({ eventId, eventName, branding = null, onUnlock, onChooseEvent, onEventDeleted, remembered = null, onUnlockRemembered, onBackToAccess, notice = "" }) {
+function LoginScreenForm({ eventId, eventName, branding = null, onUnlock, onChooseEvent, onEventDeleted, remembered = null, onUnlockRemembered, notice = "" }) {
   const profile = resolveEventBranding(eventId, eventName ? { name: eventName } : null, branding);
   const highlander = profile.highlander;
   const accent = profile.accent;
@@ -155,7 +155,6 @@ function LoginScreenForm({ eventId, eventName, branding = null, onUnlock, onChoo
           <span className="mt-2 rounded-full border border-red-200 bg-red-50 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-red-700">Official Release</span>
         </div>
 
-        {onBackToAccess && <button type="button" onClick={onBackToAccess} className="mb-4 min-h-[44px] w-full rounded-xl border border-slate-300 px-4 py-2 font-semibold">Back to event options</button>}
         {REFEREE_PORTAL_ENABLED && <button type="button" onClick={()=>setRefPortal(true)} className="mb-4 min-h-[44px] w-full rounded-xl border border-slate-300 px-4 py-3 font-semibold">Sign in with referee account</button>}
         {REFEREE_PORTAL_ENABLED && <button type="button" onClick={()=>{setMode("personal");setUseDifferentCode(true);setPw("");setErr("");}} className="mb-4 min-h-[44px] w-full rounded-xl border px-4 py-3 font-semibold">Use personal referee passcode</button>}
         {notice && !showRemembered && (
@@ -289,7 +288,7 @@ function EventAccessChoice(props) {
   const [view, setView] = useState('choice');
 
   if (view === 'schedule') return <PublicEventSchedule eventId={eventId} eventName={eventName} onBack={() => setView('choice')} />;
-  if (view === 'staff') return <LoginScreenForm {...props} onBackToAccess={() => setView('choice')} />;
+  if (view === 'staff') return <LoginScreenForm {...props} />;
   const profile = resolveEventBranding(eventId, eventName ? { name: eventName } : null, branding);
   return (
     <main className="refos-safe-login grid min-h-screen place-items-center bg-slate-100 p-4 text-slate-900 dark:bg-slate-900 dark:text-slate-100">
