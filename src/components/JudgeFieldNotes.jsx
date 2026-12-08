@@ -37,11 +37,25 @@ function JudgeFieldNoteForm({eventId,sessionId,divisionId,meName,teams,matchRef,
  </form></div>;
 }
 
-export function JudgeFieldNotes({eventId,sessionId,divisionId,divisions=[],list=listJudgeFieldNotes}){
+export function JudgeFieldNotes({eventId,eventName="Event",sessionId,sessionName="",divisionId,divisions=[],list=listJudgeFieldNotes}){
  const [rows,setRows]=useState([]),[error,setError]=useState(''),[loading,setLoading]=useState(true);
+ const [exporting,setExporting]=useState(false),[exportError,setExportError]=useState('');
+ const exportPdf=async()=>{
+  if(exporting)return;setExporting(true);setExportError('');
+  try{
+   // Re-read through the private API so export honors current server permissions.
+   const fresh=await list({eventId,sessionId,divisionId});
+   const {downloadJudgeFieldNotesPdf}=await import('../judgeFieldNotesPdf.js');
+   await downloadJudgeFieldNotesPdf({eventName,sessionName,divisions,rows:fresh});
+  }catch(err){setExportError(err?.message||'Could not export field notes. Reconnect and try again.');}
+  finally{setExporting(false);}
+ };
+
  useEffect(()=>{let active=true,flight=false;const load=async()=>{if(flight)return;flight=true;try{const notes=await list({eventId,sessionId,divisionId});if(active){setRows(notes);setError('');}}catch(err){if(active){setRows([]);setError(err?.message||'Could not load field notes.');}}finally{flight=false;if(active)setLoading(false);}};
  setRows([]);setLoading(true);void load();const timer=setInterval(()=>{if(!document.hidden)void load();},15000);window.addEventListener('focus',load);return()=>{active=false;clearInterval(timer);window.removeEventListener('focus',load);};},[eventId,sessionId,divisionId,list]);
  return <details className="mb-4 rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800"><summary className="min-h-[48px] cursor-pointer p-4 font-bold">Field notes to judges{!loading&&!error?` (${rows.length})`:''}</summary><div className="space-y-3 px-4 pb-4">
+  <div className="flex flex-wrap items-center gap-3"><button type="button" onClick={exportPdf} disabled={loading||!!error||exporting||!rows.length} className="min-h-[44px] rounded-lg border border-indigo-300 px-4 py-2 font-semibold text-indigo-800 disabled:opacity-50 dark:border-indigo-700 dark:text-indigo-200">{exporting?'Exporting PDF...':'Export PDF'}</button><p className="text-xs text-slate-600 dark:text-slate-300">All field notes for this event and session, across divisions.</p></div>
+  {exportError&&<p role="alert" className="text-red-700 dark:text-red-300">{exportError}</p>}
   {loading?<p role="status">Loading field notes…</p>:error?<p role="alert" className="text-red-700 dark:text-red-300">{error}</p>:!rows.length?<p>No field notes submitted.</p>:rows.map(row=><article key={row.id} className="rounded-lg border border-slate-200 p-3 dark:border-slate-700"><div className="flex flex-wrap items-center gap-2"><strong>{row.team}</strong><span className={`rounded-full px-2 py-1 text-xs font-semibold ${row.sentiment==='positive'?'bg-emerald-100 text-emerald-900':'bg-amber-100 text-amber-900'}`}>{row.sentiment==='positive'?'Positive':'Negative'}</span><span className="text-sm">{row.context_type==='non_match'?'Non-match':row.context_type==='skills'?`Skills${row.match_ref?' - '+row.match_ref:''}`:row.match_ref?`Match ${row.match_ref}`:'Match'}</span></div>{row.division_id>0&&<p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{divisions.find(division=>Number(division.id)===row.division_id)?.name||`Division ${row.division_id}`}</p>}<p className="mt-2 whitespace-pre-wrap break-words">{row.note}</p><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Submitted by {row.submitted_by} · {new Date(row.created_at).toLocaleString()}</p></article>)}
  </div></details>;
 }

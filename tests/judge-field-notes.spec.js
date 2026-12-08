@@ -5,8 +5,8 @@ async function mount(page){
  const React=(await import('/node_modules/.vite/deps/react.js')).default,DOM=(await import('/node_modules/.vite/deps/react-dom_client.js')).default;
  const {JudgeFieldNoteButton,JudgeFieldNotes}=await import('/src/components/JudgeFieldNotes.jsx');
  window.sent=[];window.fail=false;
- function Harness(){const[version,setVersion]=React.useState(0);return React.createElement('main',null,React.createElement(JudgeFieldNoteButton,{eventId:'event-one',sessionId:null,divisionId:1,meName:'Field Ref',teams:[{number:'123A',name:'Test team'}],matchRef:'Q6',submit:async row=>{if(window.fail)throw Error('Connection unavailable');window.sent.push(row);setVersion(v=>v+1);}}),React.createElement(JudgeFieldNotes,{key:version,eventId:'event-one',divisionId:1,list:async()=>window.sent.map(row=>({id:row.id,team:row.team,submitted_by:row.submitter,context_type:row.contextType,match_ref:row.matchRef,sentiment:row.sentiment,note:row.note,created_at:new Date().toISOString()}))}));}
- DOM.createRoot(document.getElementById('root')).render(React.createElement(Harness));</script>`}));await page.goto('/judge-notes-test');
+ function Harness(){const[version,setVersion]=React.useState(0);return React.createElement('main',null,React.createElement(JudgeFieldNoteButton,{eventId:'event-one',sessionId:null,divisionId:1,meName:'Field Ref',teams:[{number:'123A',name:'Test team'}],matchRef:'Q6',submit:async row=>{if(window.fail)throw Error('Connection unavailable');window.sent.push(row);setVersion(v=>v+1);}}),React.createElement(JudgeFieldNotes,{key:version,eventId:'event-one',divisionId:1,list:async()=>{if(window.readFail)throw Error('Access no longer available');return window.sent.map(row=>({id:row.id,team:row.team,submitted_by:row.submitter,context_type:row.contextType,match_ref:row.matchRef,sentiment:row.sentiment,note:row.note,created_at:new Date().toISOString()}));}}));}
+ DOM.createRoot(document.getElementById('root')).render(React.createElement(Harness));</script>`}));await page.goto('/judge-notes-test',{waitUntil:'domcontentloaded'});
 }
 test('field note supports optional match, skills and non-match; failed save retains draft',async({page})=>{
  await mount(page);await page.getByRole('button',{name:/Field note to judges/}).click();
@@ -21,4 +21,13 @@ test('field note supports optional match, skills and non-match; failed save reta
  await page.getByText('Field notes to judges (1)',{exact:true}).click();await expect(page.getByText('Helped another team prepare.',{exact:true})).toBeVisible();await expect(page.getByText('Skills - Driver Skills run 2',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:/Field note to judges/}).click();await page.getByLabel('Team number').fill('123A');await page.getByLabel('Activity').selectOption('non_match');await page.getByLabel('Note type').selectOption('negative');await page.getByLabel('Notes',{exact:true}).fill('Observation outside a match.');await page.getByRole('button',{name:'Send field note',exact:true}).click();
  expect(await page.evaluate(()=>window.sent[1])).toMatchObject({contextType:'non_match',matchRef:'',sentiment:'negative'});
+});
+
+test('authorized reader downloads field notes as a PDF',async({page})=>{
+ await mount(page);await page.getByRole('button',{name:/Field note to judges/}).click();
+ await page.getByLabel('Team number').fill('123A');await page.getByLabel('Note type').selectOption('positive');await page.getByLabel('Notes',{exact:true}).fill('Helped another team during Q6.');await page.getByRole('button',{name:'Send field note',exact:true}).click();
+ await page.getByText('Field notes to judges (1)',{exact:true}).click();
+ const pending=page.waitForEvent('download');await page.getByRole('button',{name:'Export PDF',exact:true}).click();const download=await pending;
+ expect(download.suggestedFilename()).toBe('Event-Field-Notes-to-Judges.pdf');expect(await download.failure()).toBeNull();
+ await page.evaluate(()=>window.readFail=true);await page.getByRole('button',{name:'Export PDF',exact:true}).click();await expect(page.getByRole('alert')).toHaveText('Access no longer available');
 });
