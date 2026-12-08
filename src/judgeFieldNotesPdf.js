@@ -1,7 +1,19 @@
 import {PDFDocument,StandardFonts,rgb} from 'pdf-lib';
 
+export function judgeFieldNoteSubmitter(row,contacts=[]){
+ const key=value=>String(value||'').trim().toLowerCase();
+ const byUser=row.created_by?contacts.filter(contact=>contact._volunteerUserId===row.created_by):[];
+ const byName=contacts.filter(contact=>[contact.nickname,contact.name,contact.person].some(name=>key(name)&&key(name)===key(row.submitted_by)));
+ // A stored author ID resolves shared nicknames. Ambiguous names stay as recorded.
+ const matches=byUser.length?byUser:byName;
+ if(matches.length!==1)return row.submitted_by||'Unknown submitter';
+ const contact=matches[0],nickname=String(contact.nickname||(contact.person?contact.name:'')||'').trim();
+ const realName=String(contact.person||contact.fullName||contact.name||'').trim();
+ return nickname&&realName&&key(nickname)!==key(realName)?`${nickname} (${realName})`:realName||nickname||row.submitted_by;
+}
+
 // Export the authorized event/session snapshot with all divisions and full notes.
-export async function buildJudgeFieldNotesPdf({eventName='Event',sessionName='',divisions=[],rows=[],generatedAt=new Date()}) {
+export async function buildJudgeFieldNotesPdf({eventName='Event',sessionName='',divisions=[],contacts=[],rows=[],generatedAt=new Date()}) {
  const pdf=await PDFDocument.create();
  const regular=await pdf.embedFont(StandardFonts.Helvetica);
  const bold=await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -45,7 +57,7 @@ export async function buildJudgeFieldNotesPdf({eventName='Event',sessionName='',
   write(`${row.team} - ${row.sentiment==='positive'?'Positive':'Negative'} - ${activity}`,{size:12,font:bold});
   const division=divisions.find(item=>Number(item.id)===Number(row.division_id))?.name||(Number(row.division_id)>0?`Division ${row.division_id}`:'Default division');
   write(division,{size:10,font:bold});
-  write(`Submitted by ${row.submitted_by} | ${row.created_at}`,{size:9});y-=4;
+  write(`Submitted by ${judgeFieldNoteSubmitter(row,contacts)} | ${row.created_at}`,{size:9});y-=4;
   write(row.note);y-=16;
  }
  if(!rows.length)write('No field notes submitted.');

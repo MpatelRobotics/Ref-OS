@@ -4,7 +4,7 @@ export async function submitJudgeFieldNote(row){
  if(error)throw error;return data;
 }
 export async function listJudgeFieldNotes({eventId,sessionId}){
- let query=supabase.from('judge_field_notes').select('id,team,submitted_by,match_ref,context_type,sentiment,note,created_at,division_id').eq('event_id',eventId);
+ let query=supabase.from('judge_field_notes').select('id,team,created_by,submitted_by,match_ref,context_type,sentiment,note,created_at,division_id').eq('event_id',eventId);
  query=sessionId?query.eq('session_id',sessionId):query.is('session_id',null);
  const {data,error}=await query.order('created_at',{ascending:false});if(error)throw error;return data||[];
 }

@@ -37,7 +37,7 @@ function JudgeFieldNoteForm({eventId,sessionId,divisionId,meName,teams,matchRef,
  </form></div>;
 }
 
-export function JudgeFieldNotes({eventId,eventName="Event",sessionId,sessionName="",divisionId,divisions=[],list=listJudgeFieldNotes}){
+export function JudgeFieldNotes({eventId,eventName="Event",sessionId,sessionName="",divisionId,divisions=[],contacts=[],list=listJudgeFieldNotes}){
  const [rows,setRows]=useState([]),[error,setError]=useState(''),[loading,setLoading]=useState(true);
  const [exporting,setExporting]=useState(false),[exportError,setExportError]=useState('');
  const exportPdf=async()=>{
@@ -46,7 +46,7 @@ export function JudgeFieldNotes({eventId,eventName="Event",sessionId,sessionName
    // Re-read through the private API so export honors current server permissions.
    const fresh=await list({eventId,sessionId,divisionId});
    const {downloadJudgeFieldNotesPdf}=await import('../judgeFieldNotesPdf.js');
-   await downloadJudgeFieldNotesPdf({eventName,sessionName,divisions,rows:fresh});
+   await downloadJudgeFieldNotesPdf({eventName,sessionName,divisions,contacts,rows:fresh});
   }catch(err){setExportError(err?.message||'Could not export field notes. Reconnect and try again.');}
   finally{setExporting(false);}
  };
