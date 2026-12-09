@@ -5136,6 +5136,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
       <AutoEventDates api={eventApi} eventId={eventId} details={eventSettings?.vex_event?.value} enabled={adminUnlocked&&!isVenueMode()} expectedProgram={competitionProgram} onSaved={row=>{rememberSettingWrite(row);setEventSettings(previous=>({...previous,vex_event:row}));}}/>
       <AutoEventTimezone expectedProgram={competitionProgram} api={eventApi} eventId={eventId} details={eventSettings?.vex_event?.value} saved={eventSettings?.event_timezone} enabled={adminUnlocked&&!isVenueMode()} by={meName} onSaved={row=>{rememberSettingWrite(row);setEventSettings(previous=>({...previous,event_timezone:row}));}}/>
       <EventTmSyncRegistration config={{program:competitionProgram,enabled:adminUnlocked && !highlanderDemoLocked && !isVenueMode(),
+eventId,
 target:`${event?.name || 'Current event'}${league ? ' · ' + league.sessionName(leagueSessionId) : ''}`,
 robotsActive:view === 'robots',
 expectedCode:eventSettings?.vex_event?.value?.code || '',

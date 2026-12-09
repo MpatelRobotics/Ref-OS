@@ -1,9 +1,10 @@
+import {saveTmConnection} from '../tmSavedConnection.js';
 import React,{useEffect,useRef,useState} from 'react';
 import {normalizeTmSnapshot} from '../tmSnapshot.js';
 import {matchTmDivision} from '../tmDivisionMapping.js';
 import {scopeTmFieldActivity} from '../tmFieldActivity.js';
 
-export default function TmMultiServerSync({open,onClose,onExit,program='v5',refosDivisions=[],expectedCode='',initialAddress='',initialApiKey='',onDiscoverDivisions,...props}) {
+export default function TmMultiServerSync({open,onClose,onExit,connectionScope='',program='v5',refosDivisions=[],expectedCode='',initialAddress='',initialApiKey='',onDiscoverDivisions,...props}) {
  const [rows,setRows]=useState(()=>[0,1].map(i=>({id:`server-${i+1}`,address:'',apiKey:'',target:String(refosDivisions[i]?.id||''),division:'',session:'',remote:[],sessions:[],reviewed:null,ready:false,status:''})));
  const [address,setAddress]=useState(initialAddress),[apiKey,setApiKey]=useState(initialApiKey);
  const credentialsChanged=()=>{setRows(old=>old.map(row=>({...row,division:'',remote:[],session:'',sessions:[],ready:false,reviewed:null,status:''})));};
@@ -26,6 +27,7 @@ export default function TmMultiServerSync({open,onClose,onExit,program='v5',refo
    if(!active.current||ticket!==epoch.current)return;validEvent(data);
    if(!data.multiServer)throw Error('Update the connector to enable multi-division syncing.');
    if(!Array.isArray(data.divisions)||data.divisions.length<2||data.divisions.some(d=>!Number.isSafeInteger(d.id)||d.id<1||typeof d.name!=='string')||new Set(data.divisions.map(d=>d.id)).size!==data.divisions.length)throw Error('TM must have at least two divisions to sync both.');
+   if(!expectedCode || (data.event?.code && expectedCode.trim().toUpperCase()===data.event.code.trim().toUpperCase()))saveTmConnection(connectionScope,{address:data.detectedAddress||address,apiKey});
    const catalog=refosDivisions.length?refosDivisions:await onDiscoverDivisions?.(data.divisions)||[];
    if(!active.current||ticket!==epoch.current)return;
    setRows(old=>old.map((row,index)=>({...row,target:row.target||String(catalog[index]?.id||''),remote:data.divisions,division:String(matchTmDivision(data.divisions,catalog,Number(row.target||catalog[index]?.id))?.id||''),session:'',sessions:[],ready:false,reviewed:null,status:''})));

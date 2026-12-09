@@ -8,11 +8,6 @@ import EventLogo from "./EventLogo.jsx";
 
 const microsoftStoreApps = [
   {
-    name: 'Ref-OS Connect',
-    description: 'Tournament Manager sync and local Venue Server hosting.',
-    url: 'https://apps.microsoft.com/detail/9PBVDZJLG8SP',
-  },
-  {
     name: 'Ref-OS Judging Portal',
     description: 'Judge groups, interview schedules, private notes and live nominations.',
     url: 'https://apps.microsoft.com/detail/9PNQ758JLCCJ',

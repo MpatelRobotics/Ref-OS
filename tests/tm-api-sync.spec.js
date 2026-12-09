@@ -47,9 +47,9 @@ test('wrong event is blocked and connection errors have a recoverable message',a
   await page.evaluate(()=>window.fail=false);await page.getByRole('button',{name:'Connect to TM',exact:true}).click();await page.getByRole('button',{name:'Review TM data'}).click();
   await expect(page.getByRole('button',{name:'Start TM syncing'})).toBeEnabled();
 });
-test('browser setup only shows the connector download',async({page})=>{
+test('browser setup omits the TM desktop download',async({page})=>{
   await mount(page, false);
-  await expect(page.getByRole('link',{name:/Get Ref-OS Connect from Microsoft Store/})).toHaveAttribute('href','https://apps.microsoft.com/detail/9PBVDZJLG8SP');
+  await expect(page.getByRole('link',{name:/Get Ref-OS Connect from Microsoft Store/})).toHaveCount(0);
   await expect(page.getByLabel('Event TM API key',{exact:true})).toHaveCount(0);await expect(page.getByLabel('TM server address',{exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'Sync both TM divisions'})).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await expect(page.getByRole('button',{name:'Start TM syncing'})).toHaveCount(0);
@@ -157,7 +157,7 @@ test('Chrome extension enables browser TM forms and live field sync without the 
  await page.route(/\/src\/tmExtension\.js(?:\?.*)?$/,route=>route.fulfill({contentType:'application/javascript',body:'export const isTmExtension=()=>true; export const extensionTmRequest=async()=>null;'}));
  await mount(page,false);await review(page);
  await expect(page.getByText('Chrome TM extension connected · live field updates supported.')).toBeVisible();
- await expect(page.getByRole('link',{name:/Get Ref-OS Connect from Microsoft Store/})).toBeVisible();
+ await expect(page.getByRole('link',{name:/Get Ref-OS Connect from Microsoft Store/})).toHaveCount(0);
  await page.getByText('Backup option: Chrome extension',{exact:true}).click();
  await expect(page.getByRole('link',{name:'Install Chrome Extension'})).toBeVisible();
  await page.getByRole('button',{name:'Start TM syncing'}).click();
@@ -173,3 +173,21 @@ test('IQ desktop TM preview and start import partners and shared zero with offic
  const result=await page.evaluate(()=>window.applies[0].data);
  expect(result.program).toBe('iq');expect(result.scores[0].red).toEqual(['7','9']);expect(result.scores[0].blue).toEqual([]);expect(result.scores[0].redScore).toBe(0);expect(result.scores[0].blueScore).toBeNull();expect(result.rankings[0].avgPoints).toBe(42);
 });
+
+ test('successful TM connection is remembered after reload; failures do not overwrite it and forgetting clears it',async({page})=>{
+  await mount(page);
+  await page.getByLabel('TM server address',{exact:true}).fill('192.168.1.25:8080');
+  await page.getByLabel('Event TM API key',{exact:true}).fill('saved-event-key');
+  await page.getByRole('button',{name:'Connect to TM',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Forget saved TM connection'})).toBeVisible();
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(page.getByLabel('TM server address',{exact:true})).toHaveValue('192.168.1.25:8080');
+  await expect(page.getByLabel('Event TM API key',{exact:true})).toHaveValue('saved-event-key');
+  await page.evaluate(()=>window.fail=true);
+  await page.getByLabel('Event TM API key',{exact:true}).fill('wrong-key');
+  await page.getByRole('button',{name:'Connect to TM',exact:true}).click();
+  await expect(page.getByRole('alert')).toContainText('administrator access');
+  await page.reload({waitUntil:'domcontentloaded'});await expect(page.getByLabel('Event TM API key',{exact:true})).toHaveValue('saved-event-key');
+  await page.getByRole('button',{name:'Forget saved TM connection'}).click();
+  await page.reload({waitUntil:'domcontentloaded'});await expect(page.getByLabel('Event TM API key',{exact:true})).toHaveValue('');
+ });
