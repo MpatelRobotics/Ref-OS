@@ -4,8 +4,8 @@ export const divisionSettingKey = (division, key, session) => `division:${divisi
 const settingKeys = new Set(['vex_schedule_team_filter','qualification_records','rank_snapshot','tm_field_activity','tm_match_timing','division_alliances','tm_check_in','tm_match_times']);
 const sameTeams = (a,b) => [...a].sort().join('|') === [...b].sort().join('|');
 // Division adapter: constrain match operations and relevant settings to the selected division.
-export function createDivisionApi(base, eventId, division, client = supabase) {
- if (!division) return base;
+export function createDivisionApi(base, eventId, division, client = supabase, scopeZero = false) {
+ if (!division && !scopeZero) return base;
  const sid = base.leagueSessionFor(eventId);
  const scoped = query => {
   query=query.eq('event_id',eventId).eq('division_id',division);
@@ -35,7 +35,7 @@ export function createDivisionApi(base, eventId, division, client = supabase) {
  // Setting reads: expose this division’s saved values under the keys used by the workspace.
  api.listEventSettings=async()=>{
   const all=await base.listEventSettings(eventId);
-  for(const key of settingKeys){const own=all[divisionSettingKey(division,key,sid)];if(own)all[key]={...own,key};else delete all[key];}
+  for(const key of settingKeys){const own=all[divisionSettingKey(division,key,sid)];if(own)all[key]={...own,key};else if(division!==0)delete all[key];}
   return all;
  };
  api.upsertEventSetting=(event,key,value,by)=>base.upsertEventSetting(event,settingKeys.has(key)?divisionSettingKey(division,key,sid):key,value,by);
@@ -69,7 +69,7 @@ export function createDivisionApi(base, eventId, division, client = supabase) {
  api.addViolation=(event,v,photos)=>base.addViolation(event,{...v,match:v.match?{...v.match,division}:null},photos);
  const prefix=`d${division}:`;
  api.addFieldLog=(event,e)=>base.addFieldLog(event,{...e,matchId:e.matchId?prefix+e.matchId:null});
- api.listFieldLog=async()=> (await base.listFieldLog(eventId)).filter(e=>!e.matchId||e.matchId.startsWith(prefix)).map(e=>({...e,matchId:e.matchId?.slice(prefix.length)}));
+ api.listFieldLog=async()=> (await base.listFieldLog(eventId)).filter(e=>!e.matchId||e.matchId.startsWith(prefix)||(division===0&&!/^d\d+:/.test(e.matchId))).map(e=>({...e,matchId:e.matchId?.startsWith(prefix)?e.matchId.slice(prefix.length):e.matchId}));
  api.listFieldResetChecks=async()=> (await base.listFieldResetChecks(eventId)).filter(e=>e.matchId.startsWith(prefix)).map(e=>({...e,matchId:e.matchId.slice(prefix.length)}));
  api.verifyFieldResetQuadrant=(event,id,...args)=>base.verifyFieldResetQuadrant(event,prefix+id,...args);
  api.clearFieldResetMatch=(event,id)=>base.clearFieldResetMatch(event,prefix+id);

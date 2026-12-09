@@ -1,7 +1,20 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mergeDivisions,validateDivisions,divisionFieldNames} from '../src/divisionConfiguration.js';
+import {mergeDivisions,validateDivisions,divisionFieldNames,expandDivisions} from '../src/divisionConfiguration.js';
 const fields={'Field 1':'Nucor Field','Field 2':'United Rentals Field','Field 3':'Central Kentucky Installers Field'};
+test('expand any event to 12, 16 or 24 divisions without replacing existing IDs or fields',()=>{
+ const original=[{id:0,name:'Original division',fieldCount:3,fieldNames:fields},{id:17,name:'Division 3',fieldCount:3,fieldNames:fields}];
+ for(const count of [12,16,24]){
+  const rows=validateDivisions(expandDivisions(original,count));
+  assert.equal(rows.length,count);assert.equal(new Set(rows.map(r=>r.id)).size,count);
+  assert.equal(new Set(rows.map(r=>r.name)).size,count);assert.equal(rows[0].id,0);assert.equal(rows[1].id,17);
+  assert.deepEqual(rows[0].fieldNames,fields);assert.equal(rows[2].id,18);
+  const synced=mergeDivisions(JSON.parse(JSON.stringify(rows)),rows.map(r=>({id:r.id,name:'Default'})));
+  assert.deepEqual(synced.map(r=>r.name),rows.map(r=>r.name));
+ }
+ assert.deepEqual(expandDivisions(original,2),original);
+ for(const value of [1,0,-2,2.5,'',1001])assert.throws(()=>expandDivisions(original,value));
+});
 test('sync preserves custom names and fields while refreshing uncustomized divisions',()=>{
  const saved=[{id:1,name:'Tech Bridge Division',customName:true,fieldNames:fields,fieldCount:3},{id:7,name:'Skills'}];
  const merged=mergeDivisions(saved,[{id:1,name:'Official Division'},{id:2,name:'Division 2'}]);

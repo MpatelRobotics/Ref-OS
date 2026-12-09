@@ -1,5 +1,21 @@
 // Imported IDs stay stable so renaming never moves match or incident records.
 const genericDivisionName = value => /^(?:default(?: division)?|division(?: \d+)?)$/i.test(String(value || '').trim());
+// Grow a catalog without replacing imported IDs or existing customization.
+export function expandDivisions(rows, total) {
+  const count = Number(total);
+  if (!Number.isSafeInteger(count) || count < rows.length || count < 1 || count > 1000) throw Error('Choose a whole-number total between the current division count and 1,000.');
+  const result = [...rows];
+  const names = new Set(rows.map(row => String(row.name || '').trim().toLowerCase()));
+  let id = Math.max(0, ...rows.map(row => Number(row.id))) + 1;
+  let number = rows.length + 1;
+  while (result.length < count) {
+    while (names.has(`division ${number}`)) number++;
+    const name = `Division ${number++}`;
+    names.add(name.toLowerCase());
+    result.push({id:id++, name, customName:true, fieldCount:3, fieldNames:{'Field 1':'Field 1','Field 2':'Field 2','Field 3':'Field 3'}});
+  }
+  return result;
+}
 export function mergeDivisions(saved = [], discovered = []) {
   const rows = new Map(saved.map(row => [Number(row.id), row]));
   for (const source of discovered) {

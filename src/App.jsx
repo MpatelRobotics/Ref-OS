@@ -1908,7 +1908,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
   const isEmcee = role === "emcee";
   const isInspection = role === "inspection";
   const eventId = initialEvent.id;
-  const api = useMemo(()=>createDivisionApi(eventApi,eventId,divisionId),[eventId,divisionId]);
+  const api = useMemo(()=>createDivisionApi(eventApi,eventId,divisionId,undefined,divisionCatalog.length>1),[eventId,divisionId,divisionCatalog.length]);
   const isHighlander = eventId === EVENT_ID;
   const [event, setEvent] = useState(initialEvent);
   const [teams, setTeams] = useState([]);
@@ -3854,7 +3854,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
   const applyVexSnapshot = async (data, kind) => {
     assertEventCodeProgram(data.code,competitionProgram);
     if (!adminUnlocked || highlanderDemoLocked || isVenueMode()) throw new Error("Cloud administrator access is required.");
-    const targetApi = data.division && data.divisions?.length>1 ? createDivisionApi(eventApi,eventId,Number(data.division)) : api;
+    const targetApi = data.division && data.divisions?.length>1 ? createDivisionApi(eventApi,eventId,Number(data.division),undefined,divisionCatalog.length>1) : api;
     if (kind === "scores") {
       const targetSession=leagueSessionId;
       const assertSession=()=>{if(eventApi.leagueSessionFor(eventId)!==targetSession)throw Error('League session changed. Reopen sync in the intended session.');};
@@ -3919,7 +3919,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
     if (!adminUnlocked || highlanderDemoLocked || isVenueMode()) throw Error('Cloud administrator access is required.');
     const targetDivision=options.refosDivisionId ?? divisionId;
     if(targetDivision && !divisionCatalog.some(d=>Number(d.id)===targetDivision))throw Error('Choose a valid Ref OS division.');
-    const targetApi=targetDivision===divisionId?api:createDivisionApi(eventApi,eventId,targetDivision);
+    const targetApi=targetDivision===divisionId?api:createDivisionApi(eventApi,eventId,targetDivision,undefined,divisionCatalog.length>1);
     const message = await applyTmSnapshot(snapshot, { ...options, api:targetApi, eventId, by: meName });
     if(!options.checkInOnly&&options.current()){const prior=await eventApi.getEventSetting(eventId,'tm_team_divisions');await eventApi.upsertEventSetting(eventId,'tm_team_divisions',{...(prior?.value||{}),[targetDivision]:snapshot.teams.map(t=>t.number)},meName);}
     if(targetDivision!==divisionId)return message;
@@ -5148,7 +5148,7 @@ onFetch:async settings => {const data=await api.getTmSnapshot(eventId, settings)
 onApply:applyTmApiSnapshot,
 onActivity:api.getTmFieldActivity,
 onDisconnect:(id, pairing) => api.getTmFieldActivity(id, pairing, true),
-onPublishActivity:async (value, current, targetDivision=divisionId) => { if (!current()) return; if(targetDivision&&!divisionCatalog.some(d=>Number(d.id)===targetDivision))throw Error('Invalid Ref OS division.');const targetApi=targetDivision===divisionId?api:createDivisionApi(eventApi,eventId,targetDivision);const previous = await targetApi.getEventSetting(eventId,'tm_match_timing');
+onPublishActivity:async (value, current, targetDivision=divisionId) => { if (!current()) return; if(targetDivision&&!divisionCatalog.some(d=>Number(d.id)===targetDivision))throw Error('Invalid Ref OS division.');const targetApi=targetDivision===divisionId?api:createDivisionApi(eventApi,eventId,targetDivision,undefined,divisionCatalog.length>1);const previous = await targetApi.getEventSetting(eventId,'tm_match_timing');
 const capturedMatches = await targetApi.listMatches(eventId,{strict:true});
 if(!current())return;
 const timing = mergeTmTiming({timing:previous?.value?.rows || []},value,capturedMatches);

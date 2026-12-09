@@ -36,6 +36,6 @@ const refreshDesktop=async()=>{try{const s=await window.refosTmDesktop.desktopSt
 
 document.querySelector('#backup').addEventListener('click',()=>{input.value='https://ref-os.vercel.app/';void openWebsite();});
 
-const splitButton=document.createElement('button');splitButton.type='button';splitButton.textContent='Open two-event split view';
+const splitButton=document.createElement('button');splitButton.type='button';splitButton.textContent='Open multi-event split view';
 splitButton.addEventListener('click',async()=>{splitButton.disabled=true;try{await window.refosTmDesktop.openSplitScreen();}catch(error){status.textContent=error.message;}finally{splitButton.disabled=false;}});
 document.querySelector('#desktop-status').after(splitButton);

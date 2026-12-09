@@ -1,4 +1,26 @@
 import {test,expect} from '@playwright/test';
+test('sixteen divisions including original division zero keep identical match numbers isolated',async({page})=>{
+ await page.goto('/',{waitUntil:'domcontentloaded'});
+ const result=await page.evaluate(async()=>{
+  const {createDivisionApi}=await import('/src/divisionApi.js');const records=[],settings={},violations=[];
+  const client={from:()=>{let action='read',value,filters=[];const q={select:()=>q,order:()=>q,is:(k,v)=>{filters.push(r=>r[k]===v);return q;},eq:(k,v)=>{filters.push(r=>r[k]===v);return q;},upsert:v=>{action='write';value=v;return q;},delete:()=>{action='delete';return q;},update:v=>{action='update';value=v;return q;},then:resolve=>{if(action==='write')records.push(value);const found=records.filter(r=>filters.every(f=>f(r)));if(action==='update')found.forEach(r=>Object.assign(r,value));if(action==='delete')found.forEach(r=>records.splice(records.indexOf(r),1));return Promise.resolve({data:found,error:null}).then(resolve);}};return q;}};
+  const base={leagueSessionFor:()=>null,listEventSettings:async()=>({...settings}),upsertEventSetting:async(e,k,value)=>settings[k]={key:k,value},listTeams:async()=>[{number:'A'}],listViolations:async()=>violations,addViolation:async(e,row)=>violations.push(row)};
+  const apis=Array.from({length:16},(_,id)=>createDivisionApi(base,'worlds',id,client,true));
+  for(const [id,api] of apis.entries()){
+   await api.addMatch('worlds',{num:1,red:[`R${id}`],blue:[`B${id}`]});
+   await api.updateMatchScore('worlds','qual',1,id,0,'red');
+   await api.bulkUpsertRankings('worlds',[{number:'A',rank:id+1}]);
+   await api.upsertAlliance('worlds',1,[`R${id}`]);await api.addViolation('worlds',{team:`R${id}`,match:{num:1}});
+  }
+  const before=await Promise.all(apis.map(async api=>({matches:await api.listMatches(),rank:(await api.listTeams())[0].rank,alliances:await api.listAlliances(),violations:await api.listViolations()})));
+  await apis[0].clearMatches();return {before,after:await Promise.all(apis.map(async api=>(await api.listMatches()).length))};
+ });
+ for(const [id,row] of result.before.entries()){
+  expect(row.matches).toHaveLength(1);expect(row.matches[0].redScore).toBe(id);expect(row.rank).toBe(id+1);
+  expect(row.alliances[0].teams).toEqual([`R${id}`]);expect(row.violations).toHaveLength(1);expect(row.violations[0].team).toBe(`R${id}`);
+ }
+ expect(result.after).toEqual([0,...Array(15).fill(1)]);
+});
 test('division schedules, standings and alliance seeds stay isolated; Skills stays shared',async({page})=>{
  await page.goto('/');
  const result=await page.evaluate(async()=>{

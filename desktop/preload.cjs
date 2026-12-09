@@ -3,6 +3,8 @@ if(process.argv.includes('--refos-split-shell')){
  contextBridge.exposeInMainWorld('refosSplit',Object.freeze({
   openVenueServer:()=>ipcRenderer.invoke('split:shell:venue'),
   reloadPane:index=>ipcRenderer.invoke('split:shell:reload',index),
+  setPaneCount:count=>ipcRenderer.invoke('split:shell:count',count),
+  focusPane:index=>ipcRenderer.invoke('split:shell:focus',index),
   onStatus:callback=>ipcRenderer.on('split:status',(_event,rows)=>callback(rows)),
  }));
 }

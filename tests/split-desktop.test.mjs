@@ -2,6 +2,49 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {_electron as electron} from '@playwright/test';
 
+test('four to six event panels isolate logins and TM connectors; focusing preserves active sync',{timeout:60000},async()=>{
+ const app=await electron.launch({...(process.env.REFOS_PACKAGED_EXE?{executablePath:process.env.REFOS_PACKAGED_EXE,args:[]}:{args:['desktop/build/main.mjs']}),env:{...process.env,REFOS_DESKTOP_TEST:'1'}});
+ try{
+  const home=await app.firstWindow();await home.waitForLoadState('domcontentloaded');
+  await app.context().route('https://www.ref-os.fyi/**',route=>route.fulfill({contentType:'text/html',body:'<h1>Event workspace fixture</h1>'}));
+  await app.evaluate(()=>{
+   const original=globalThis.fetch;globalThis.fetch=async(input,options)=>{
+    const url=new URL(input);if(url.pathname.endsWith('/tm-api-token'))return new Response(JSON.stringify({accessToken:'test-token'}));
+    if(/^tm-panel-\d+\.test$/.test(url.hostname))return new Response(JSON.stringify({event:{name:url.hostname},divisions:[{id:1,name:'Main'}],teams:[],matches:[],rankings:[],skillsRankings:[],fieldSets:[]}));
+    return original(input,options);
+   };
+  });
+  const shellOpened=app.waitForEvent('window');
+  await home.getByRole('button',{name:'Open multi-event split view',exact:true}).click();
+  const shell=await shellOpened;await shell.waitForLoadState('domcontentloaded');
+  await shell.waitForFunction(()=>document.querySelector('#selected').options.length===4);
+  assert.equal(await shell.getByLabel('Number of event panels').inputValue(),'4');
+  await shell.getByLabel('Number of event panels').selectOption('6');
+  await shell.waitForFunction(()=>document.querySelector('#selected').options.length===6);
+  let panes=[];for(let n=0;n<100;n++){panes=app.context().pages().filter(page=>page.url().startsWith('https://www.ref-os.fyi/'));if(panes.length===6)break;await new Promise(resolve=>setTimeout(resolve,50));}
+  assert.equal(panes.length,6);await Promise.all(panes.map(p=>p.waitForLoadState('domcontentloaded')));
+  const connections=[];
+  for(const [index,pane] of panes.entries()){
+   await pane.evaluate(i=>{localStorage.setItem('event',String(i));localStorage.setItem('login',`person-${i}`);},index);
+   connections.push(await pane.evaluate(i=>window.refosTmDesktop.request('snapshot',{channel:'default',address:`http://tm-panel-${i}.test`,apiKey:'test-event-key',authorization:'Bearer test-user',anonKey:'test-anon',eventId:'11111111-1111-4111-8111-111111111111',division:1,liveFields:true}),index));
+  }
+  for(const [index,pane] of panes.entries())assert.equal(await pane.evaluate(()=>localStorage.getItem('event')),String(index));
+  assert.equal(new Set(connections.map(c=>c.connectionId)).size,6);
+  await panes[5].evaluate(()=>window.refosTmDesktop.setSyncActive(true));
+  await shell.getByLabel('Selected event panel').selectOption('5');await shell.getByRole('button',{name:'Focus panel',exact:true}).click();
+  const views=await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(w=>w.getTitle().includes('Event Workspace')).contentView.children.map(v=>({visible:v.getVisible(),partition:v.webContents.getLastWebPreferences().partition,bounds:v.getBounds()})));
+  assert.equal(views.filter(v=>v.visible).length,1);assert.equal(await app.evaluate(({BrowserWindow})=>new Set(BrowserWindow.getAllWindows().find(w=>w.getTitle().includes('Event Workspace')).contentView.children.map(v=>v.webContents.session)).size),6);
+  assert.equal((await panes[5].evaluate(()=>window.refosTmDesktop.desktopStatus())).syncing,true);
+  await shell.getByRole('button',{name:'Reload panel',exact:true}).click();await shell.getByRole('alert').waitFor();assert.match(await shell.getByRole('alert').textContent(),/Stop this panel/);
+  await shell.getByLabel('Number of event panels').selectOption('4');await shell.waitForFunction(()=>document.querySelector('#error').textContent.includes('panels being removed'));
+  assert.equal(app.context().pages().filter(p=>p.url().startsWith('https://www.ref-os.fyi/')).length,6);
+  await panes[5].evaluate(()=>window.refosTmDesktop.setSyncActive(false));
+  await shell.getByRole('button',{name:'Show all panels',exact:true}).click();
+  await shell.getByLabel('Number of event panels').selectOption('4');await shell.waitForFunction(()=>document.querySelector('#selected').options.length===4);
+  for(const [index,pane] of panes.slice(0,4).entries())assert.equal(await pane.evaluate(()=>localStorage.getItem('login')),`person-${index}`);
+ }finally{await app.close();}
+});
+
 test('two event panes isolate TM state and keep a shared venue server running',{timeout:60000},async()=>{
  const app=await electron.launch({...(process.env.REFOS_PACKAGED_EXE?{executablePath:process.env.REFOS_PACKAGED_EXE,args:[]}:{args:['desktop/build/main.mjs']}),env:{...process.env,REFOS_DESKTOP_TEST:'1'}});
  try{
@@ -20,7 +63,10 @@ test('two event panes isolate TM state and keep a shared venue server running',{
     return original(input,options);
    };
   });
-  await home.getByRole('button',{name:'Open two-event split view',exact:true}).click();
+  const shellOpened=app.waitForEvent('window');
+  await home.getByRole('button',{name:'Open multi-event split view',exact:true}).click();
+  const shell=await shellOpened;await shell.waitForLoadState('domcontentloaded');
+  await shell.getByLabel('Number of event panels').selectOption('2');
   let panes=[];
   for(let n=0;n<100;n++){
    panes=app.context().pages().filter(page=>page.url().startsWith('https://www.ref-os.fyi/'));
@@ -56,9 +102,9 @@ test('two event panes isolate TM state and keep a shared venue server running',{
   assert.deepEqual(await right.evaluate(()=>window.authMessages),[]);
   assert.equal(await right.evaluate(()=>localStorage.getItem('auth-test')),'right-login');
   assert.equal(await right.evaluate(()=>localStorage.getItem('refosActiveEventId')),'MS');
-  const separate=await app.evaluate(({BrowserWindow})=>{const win=BrowserWindow.getAllWindows().find(win=>win.getTitle().includes('Two Events'));const [a,b]=win.contentView.children;return a.webContents.session!==b.webContents.session;});
+  const separate=await app.evaluate(({BrowserWindow})=>{const win=BrowserWindow.getAllWindows().find(win=>win.getTitle().includes('Event Workspace'));const [a,b]=win.contentView.children;return a.webContents.session!==b.webContents.session;});
   assert.equal(separate,true);
-  const prefs=await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(win=>win.getTitle().includes('Two Events')).contentView.children.map(view=>({bounds:view.getBounds(),throttling:view.webContents.getBackgroundThrottling(),prefs:view.webContents.getLastWebPreferences()})));
+  const prefs=await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(win=>win.getTitle().includes('Event Workspace')).contentView.children.map(view=>({bounds:view.getBounds(),throttling:view.webContents.getBackgroundThrottling(),prefs:view.webContents.getLastWebPreferences()})));
   assert.equal(prefs.length,2);assert.ok(prefs[1].bounds.x>prefs[0].bounds.width);
   for(const {prefs:settings,throttling} of prefs){assert.equal(settings.sandbox,true);assert.equal(settings.contextIsolation,true);assert.equal(settings.nodeIntegration,false);assert.equal(throttling,false);}
   const snapshot=(page,address)=>page.evaluate(address=>window.refosTmDesktop.request('snapshot',{channel:'default',address,apiKey:'test-event-key',authorization:'Bearer test-user',anonKey:'test-anon',eventId:'11111111-1111-4111-8111-111111111111',division:1,liveFields:true}),address);
@@ -79,7 +125,7 @@ test('two event panes isolate TM state and keep a shared venue server running',{
   await venue.getByLabel('Server port').fill('18766');await venue.getByRole('button',{name:'Start Server',exact:true}).click();
   await venue.waitForFunction(()=>document.querySelector('#status').textContent==='Server running');
   assert.equal((await right.evaluate(()=>window.refosTmDesktop.desktopStatus())).hosting,true);
-  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(win=>win.getTitle().includes('Two Events')).close());
+  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(win=>win.getTitle().includes('Event Workspace')).close());
   assert.equal((await fetch('http://127.0.0.1:18766/api/v1/health')).status,200);
   assert.equal((await right.evaluate(()=>window.refosTmDesktop.desktopStatus())).syncing,true);
   await home.evaluate(()=>window.refosTmDesktop.openSplitScreen());

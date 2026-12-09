@@ -127,7 +127,7 @@ else {
     tray.setToolTip('Ref OS TM Connect — ready');
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: 'Open Ref-OS Desktop', click: () => win.show() },
-      { label: 'Two-event split view', click: () => {void openSplit().catch(error=>dialog.showErrorBox('Split view',error.message));} },
+      { label: 'Multi-event split view', click: () => {void openSplit().catch(error=>dialog.showErrorBox('Split view',error.message));} },
       { label: 'Venue Server', click: () => {if (officialOrigins.has(origin)) void openVenue();} },
       { label: 'Desktop home / Change website', click: async () => {
         if (syncing && dialog.showMessageBoxSync(win, { type: 'question', message: 'Stop syncing and change the website?', buttons: ['Keep syncing', 'Stop and change'] }) !== 1) return;
