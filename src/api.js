@@ -1749,6 +1749,11 @@ export async function deleteRefRoster(eventId, name) {
   if (error) throw error;
 }
 
+// Venue presence uses its existing record key, avoiding a server schema update.
+export function getAnnouncementDeviceId(cloudDeviceId) {
+  return isVenueMode() ? `presence-${venueDeviceKey()}` : cloudDeviceId;
+}
+
 export function joinPresence(eventId, meta, onChange) {
   if (E2E_MOCK) { onChange?.([]); return () => {}; }
   if (isVenueMode()) return venueJoinPresence(eventId, meta, onChange);
@@ -1919,7 +1924,7 @@ function venueJoinPresence(eventId, meta, onChange) {
     if (stopped) return;
     const { records } = await venue.list(eventId, "presence");
     const cutoff = Date.now() - 75_000;
-    onChange?.(records.filter((r) => r.data?.last_seen && Date.parse(r.data.last_seen) >= cutoff && venueRecordInSession(eventId, r)).map((r) => ({ ...r.data })));
+    onChange?.(records.filter((r) => r.data?.last_seen && Date.parse(r.data.last_seen) >= cutoff && venueRecordInSession(eventId, r)).map((r) => ({ ...r.data, deviceId: r.recordId })));
   };
   beat().then(report);
   const beatTimer = setInterval(beat, 25_000);

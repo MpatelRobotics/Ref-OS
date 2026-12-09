@@ -1,3 +1,4 @@
+import { readAnnouncement } from "../announcements.js";
 import { vexEventLink } from "../vexEventLink.js";
 import React, {useState} from "react";
 import { AlertTriangle, Archive, BarChart3, Bell, CalendarDays, ChevronLeft, ChevronRight, ClipboardCheck, Clock, CloudOff, Contact, Download, Flag, KeyRound, ListOrdered, Mail, MapPin, RefreshCw, Radio, Server, Settings, ShieldCheck, ShoppingBag, Trash2, Trophy, Users, Wifi, X } from "lucide-react";
@@ -58,7 +59,7 @@ export default function CommandCenter({ vexEventCode, extraTools, readinessTools
   const all = Object.values(matches);
   const replays = fieldLog.filter(e=>e.kind==="replay").length;
   const faults = fieldLog.filter(e=>e.kind==="field_fault").length;
-  const announcementEntries = fieldLog.filter(e=>e.kind==="announcement").sort((a,b)=>b.createdAt-a.createdAt);
+  const announcementEntries = fieldLog.filter(e=>e.kind==="announcement").map(readAnnouncement).sort((a,b)=>b.createdAt-a.createdAt);
   const announcements = announcementEntries.length;
   const awps = fieldLog.filter(e=>e.kind==="awp").length;
   const onlinePeople = Array.from(
@@ -327,7 +328,8 @@ export default function CommandCenter({ vexEventCode, extraTools, readinessTools
                   <div key={a.id} className="rounded-lg border border-slate-200 dark:border-slate-700 p-3">
                     <div className="flex gap-2 items-start">
                       <div className="min-w-0 flex-1">
-                        <div className="text-sm font-medium text-slate-900 dark:text-slate-100 whitespace-pre-wrap">{a.note}</div>
+                        <div className="text-sm font-medium text-slate-900 dark:text-slate-100 whitespace-pre-wrap">{a.urgent && <strong className="text-red-600">URGENT: </strong>}{a.message}</div>
+                        <div className="text-xs text-slate-500 mt-1">{a.recipients.length ? `Devices: ${a.recipients.map(r => r.name || r.id).join(", ")}` : "Everyone"}</div>
                         <div className="text-[11px] text-slate-400 mt-1">{a.by ? `From ${a.by} · ` : ""}{fmtTime(a.createdAt)}</div>
                       </div>
                       <button onClick={() => {

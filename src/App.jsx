@@ -108,6 +108,8 @@ import AdminPasswordModal from "./components/modals/AdminPasswordModal.jsx";
 import ClearModal from "./components/modals/ClearModal.jsx";
 import AddTeamModal from "./components/modals/AddTeamModal.jsx";
 import AnnouncementModal from "./components/modals/AnnouncementModal.jsx";
+import AnnouncementInbox from "./components/AnnouncementInbox.jsx";
+import { readAnnouncement, announcementForDevice, announcementPayload } from "./announcements.js";
 import CountdownSetupModal from "./components/modals/CountdownSetupModal.jsx";
 import EventSettingsModal from "./components/modals/EventSettingsModal.jsx";
 import EventManagementModal from "./components/modals/EventManagementModal.jsx";
@@ -2135,12 +2137,14 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
   const myAssignment = volunteerLocation(volunteerAssignments, currentUserId, meName);
   const [failedSyncItems, setFailedSyncItems] = useState([]);
   const announcements = fieldLog.filter((e) => e.kind === "announcement").sort((a,b) => b.createdAt - a.createdAt);
-  const activeAnnouncement = announcements.find((e) => {
-    try { return localStorage.getItem(`refosAnnouncementAck:${e.id}`) !== "1"; } catch { return true; }
-  });
-  const acknowledgeAnnouncement = (id) => {
-    try { localStorage.setItem(`refosAnnouncementAck:${id}`, "1"); } catch {}
-    setAnnouncementAckTick((n) => n + 1);
+  const announcementAckKey = id => `refosAnnouncementAck:${eventId}:${leagueSessionId || 'tournament'}:${id}`;
+  const isAnnouncementRead = id => {
+    if (dismissedAnnouncementIds.has(announcementAckKey(id))) return true;
+    try { return localStorage.getItem(announcementAckKey(id)) === '1' || localStorage.getItem(`refosAnnouncementAck:${id}`) === '1'; } catch { return false; }
+  };
+  const acknowledgeAnnouncement = id => {
+    try { localStorage.setItem(announcementAckKey(id), '1'); } catch {}
+    setDismissedAnnouncementIds(current => new Set([...current, announcementAckKey(id)]));
   };
   const [alliances, setAlliances] = useState({}); // seed -> [team1, team2]
   const [alliancesLoaded, setAlliancesLoaded] = useState(false);
@@ -2447,7 +2451,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
     const secs = total % 60;
     return days ? `${days}d ${hours}h ${mins}m` : hours ? `${hours}h ${mins}m ${secs}s` : `${mins}m ${secs}s`;
   })() : "";
-  const [announcementAckTick, setAnnouncementAckTick] = useState(0);
+  const [dismissedAnnouncementIds, setDismissedAnnouncementIds] = useState(() => new Set());
   const [tmSyncStatus, setTmSyncStatus] = useState(() => {
     try { return JSON.parse(readSessionStore(`refosTmSync:${eventId}`)) || {}; }
     catch { return {}; }
@@ -2822,10 +2826,10 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
     const name = meName || "Ref";
     const loadRoster = () => api.listRefRoster(eventId).then(setRefRoster);
     api.touchRefRoster(eventId, name, myRole).then(loadRoster);
-    const leave = api.joinPresence(eventId, { name, role: myRole, online_at: Date.now() }, setPresence);
+    const leave = api.joinPresence(eventId, { name, role: myRole, deviceId, online_at: Date.now() }, setPresence);
     const iv = setInterval(() => { api.touchRefRoster(eventId, name, myRole); loadRoster(); }, 60000);
     return () => { clearInterval(iv); leave(); };
-  }, [eventId, isInspection, meName, myRole]);
+  }, [eventId, isInspection, meName, myRole, deviceId]);
 
   const activityScreen = showCommandCenter ? 'Command Center' : showEventSettings ? 'Event Setup & Settings' : showFeatures || showUserGuide ? 'Features & Guide' : showFeedback || showFeedbackViewer ? 'Feedback' : showOnline ? 'Volunteer status' : ({matches:'Matches',teams:'Teams',rulebook:'Rules',robots:'Robots',alliances:isIQ?'Finals':'Alliances',judging:'Nominations',interviews:'Judging',rankings:'Rankings','lost-found':'Lost & Found'}[view] || 'Other');
   const liveAction = editing ? 'Editing violation' : logFor !== null ? 'Entering violation' : nominating ? 'Adding nomination' : showTMSync ? 'Importing event data' : openTeam ? 'Viewing team' : openMatch ? 'Viewing match' : openRobot ? 'Viewing robot photos' : 'Viewing';
@@ -4265,8 +4269,9 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
     catch(error){alert(error.message||'Could not export a complete backup.');}
   };
 
-  const sendAnnouncement = async (message) => {
-    const entry = await api.addFieldLog(eventId, { kind: "announcement", note: message, by: meName });
+  const sendAnnouncement = async (value) => {
+    if (!adminUnlocked) throw new Error('Admin access is required.');
+    const entry = await api.addFieldLog(eventId, { kind: "announcement", note: announcementPayload(value), by: meName });
     setFieldLog((prev) => [entry, ...prev.filter((e) => e.id !== entry.id)]);
   };
 
@@ -4809,19 +4814,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
           </div>
         </div>
       )}
-      {activeAnnouncement && (
-        <div className="refos-desktop-strip max-w-2xl mx-auto px-4 pt-3">
-          <div className="rounded-xl border-2 border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 p-3 flex gap-3 items-start">
-            <Flag size={20} className="text-amber-700 dark:text-amber-300 shrink-0 mt-0.5"/>
-            <div className="flex-1 min-w-0">
-              <div className="text-xs font-bold uppercase tracking-wide text-amber-800 dark:text-amber-200">Key Volunteer Announcement</div>
-              <div className="text-sm font-medium mt-1 whitespace-pre-wrap">{activeAnnouncement.note}</div>
-              <div className="text-[11px] text-slate-500 mt-1">{activeAnnouncement.by ? `From ${activeAnnouncement.by} · ` : ""}{fmtTime(activeAnnouncement.createdAt)}</div>
-            </div>
-            <button onClick={() => acknowledgeAnnouncement(activeAnnouncement.id)} className="px-3 py-1.5 rounded-lg bg-amber-700 text-white text-xs font-bold shrink-0">Acknowledge</button>
-          </div>
-        </div>
-      )}
+      <AnnouncementInbox eventName={event?.name} entries={announcements.filter(entry => announcementForDevice(entry, api.getAnnouncementDeviceId(deviceId))).map(readAnnouncement)} isRead={isAnnouncementRead} onDismiss={acknowledgeAnnouncement}/>
       {!league && initialEvent.format !== "league" && event?.format === "league" && (() => {
         // Another device converted this Tournament into a League. Stop working in Tournament mode;
         // records saved meanwhile are placed in the League's first session by the server.
@@ -5307,7 +5300,7 @@ const row = await targetApi.upsertEventSetting(eventId, 'tm_field_activity', com
           }
         }}
         onClose={() => setShowCommandCenter(false)} />}
-      {showAnnouncement && adminUnlocked && <AnnouncementModal onClose={() => commandCenterChildOpen ? returnToCommandCenter() : setShowAnnouncement(false)} onSend={sendAnnouncement} />}
+      {showAnnouncement && adminUnlocked && <AnnouncementModal onClose={() => commandCenterChildOpen ? returnToCommandCenter() : setShowAnnouncement(false)} onSend={sendAnnouncement} devices={Array.from(new Map(presence.filter(p => p.deviceId).map(p => [p.deviceId, {id:p.deviceId,name:p.name || "Staff"}])).values())} />}
       {showFeatures && (
         <div className="fixed inset-0 z-50 bg-slate-50 dark:bg-slate-900 flex flex-col font-sans">
           <div className="px-3 py-3 border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 flex items-center gap-2 shrink-0">
@@ -8271,7 +8264,7 @@ function FeaturesGuide({ isHighlander = true }) {
         <ul className="space-y-1.5">
           <Li><b>Event overview</b> — quick counts for matches, violations, replays, field faults, volunteer presence, and event activity.</Li>
           <Li><b>Key Volunteer Status</b> — see volunteers online now and the known volunteer roster with role and online or offline status.</Li>
-          <Li><b>Announcements</b> — send a shared Key Volunteer Announcement to connected Ref-OS devices. Each device can acknowledge it.</Li>
+          <Li><b>Announcements</b> — send up to 500 characters to everyone or selected connected devices, and mark important messages urgent. Open Announcements to read or dismiss messages without leaving your match. Targeting controls delivery, not confidentiality.</Li>
           <Li><b>Shared countdown</b> — create or clear an event countdown that syncs across devices.</Li>
           <Li><b>Field Name Configurator</b> — replace Field 1, Field 2, and Field 3 with the competition field names shown throughout Ref OS without changing the imported schedule.</Li>
           <Li><b>Event Contact Directory</b> — shared names, roles, phone numbers, email, locations, and notes for event contacts. Admins can edit and reorder it.</Li>
