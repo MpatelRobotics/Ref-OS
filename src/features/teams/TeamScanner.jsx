@@ -30,7 +30,7 @@ export default function TeamScanner({ teams, onDetected, onClose }) {
           video.srcObject = stream;
           video.muted = true;
           video.setAttribute("playsinline", "true");
-          await video.play().catch(() => setError("Safari could not start the camera preview. Close the scanner and try again."));
+          await video.play().catch(() => setError("The browser could not start the camera preview. Close the scanner and try again."));
         }
       } catch {
         setError("Camera access was not available. Allow camera permission and try again.");

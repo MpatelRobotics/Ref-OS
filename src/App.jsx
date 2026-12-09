@@ -1,3 +1,5 @@
+import {resetViewport} from './resetViewport.js';
+import useBackDismiss from './useBackDismiss.js';
 import {PairedEventSwitcher} from "./components/PairedEvents.jsx";
 import {listPairedEvents} from "./pairedEvents.js";
 import {inspectionTeam, eliminationTeams, inspectionAngle} from "./eliminationInspection.js";
@@ -1972,6 +1974,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
   detailNavigation.current = { openTeam, openMatch, openRobot, view };
   useEffect(() => {
     const back = event => {
+      if(event.refosOverlayHandled)return;
       const restored = event.state?.refosWorkspace;
       if (restored?.eventId === eventId && restored.divisionId === divisionId) {
         setOpenTeam(restored.openTeam); setOpenMatch(restored.openMatch); setOpenRobot(restored.openRobot); setView(restored.view);
@@ -2021,6 +2024,21 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
   const [lightbox, setLightbox] = useState(null);
   const [menu, setMenu] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  useBackDismiss(menu,()=>setMenu(false));
+  useBackDismiss(mobileNavOpen,()=>setMobileNavOpen(false));
+  useEffect(()=>{if(menu||mobileNavOpen)resetViewport();},[menu,mobileNavOpen]);
+  useEffect(()=>{
+    const back=event=>{
+      if(event.defaultPrevented)return;
+      const overlays=[...document.querySelectorAll('[role="dialog"],.fixed.inset-0')].filter(node=>node.getBoundingClientRect().width>0).sort((a,b)=>(parseInt(getComputedStyle(b).zIndex)||0)-(parseInt(getComputedStyle(a).zIndex)||0));
+      const dismiss=overlays[0]&&[...overlays[0].querySelectorAll('button')].find(button=>!button.disabled&&/^(close|cancel|back)\b/i.test(button.getAttribute('aria-label')||button.textContent.trim()));
+      if(dismiss){event.preventDefault();dismiss.click();return;}
+      if(openTeam||openMatch||openRobot){event.preventDefault();closeDetail();}
+      else if(view!==(isInspection?'robots':isJudge?'judging':'matches')){event.preventDefault();setView(isInspection?'robots':isJudge?'judging':'matches');}
+      else {event.preventDefault();onChooseEvent();}
+    };
+    window.addEventListener('refos:android-back',back);return()=>window.removeEventListener('refos:android-back',back);
+  },[openTeam,openMatch,openRobot,view,isInspection,isJudge,setView,onChooseEvent]);
   const [footerVisible, setFooterVisible] = useState(false);
   const workspaceFooterRef = useRef(null);
   const [importPreview, setImportPreview] = useState(null); // { title, chips, warnings, resolve }
@@ -5037,7 +5055,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
       {logFor !== null && (
         <LogModal requiredRobotPhotos={requiredRobotPhotos} isIQ={isIQ} teams={teams} viols={viols} presetTeam={logFor || null} knownRules={knownRules} me={{ name: meName }} lastMatch={lastMatch} event={{...event,competitionProgram}} matches={matches} presetMatch={logMatch} rules={workflowRules} onOpenPhoto={setLightbox} fieldNames={fieldNames}
           onSetName={() => openIdentityEditor()} onClose={() => { setLogFor(null); setLogMatch(null); }}
-          onSave={async (form) => { const team = await upsertTeam(form.team || form.newNumber, form.newName); await saveViolation({ ...form, team }); setLogFor(null); setLogMatch(null); }} />
+          onSave={async (form) => { const team = await upsertTeam(form.team || form.newNumber, form.newName); await saveViolation({ ...form, team }); resetViewport(); setLogFor(null); setLogMatch(null); }} />
       )}
       {editing && (
         <LogModal requiredRobotPhotos={requiredRobotPhotos} isIQ={isIQ} teams={teams} viols={viols} presetTeam={editing.team} knownRules={knownRules} me={{ name: meName }} lastMatch={lastMatch} event={{...event,competitionProgram}} matches={matches} rules={workflowRules} onOpenPhoto={setLightbox} edit={editing} fieldNames={fieldNames}
@@ -5047,7 +5065,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
             const [first, ...additional] = form.ruleGroups?.length ? form.ruleGroups : [{ type: form.type, code: form.code, desc: form.desc }];
             await editViolation(editing, { ...form, ...first, team });
             if (additional.length) await saveViolation({ ...form, team, ruleGroups: additional, photos: form.photos || [] });
-            setEditing(null);
+            resetViewport();setEditing(null);
           }} />
       )}
       {nominating && (
@@ -5702,6 +5720,13 @@ function LogModal({ requiredRobotPhotos, isIQ = false, practice = false, teams, 
   const [busy, setBusy] = useState(false);
   const [showRulePicker, setShowRulePicker] = useState(false);
   const fileRef = useRef(null);
+  useBackDismiss(true,()=>{
+    if(busy)return false;
+    if((notes || photos.length || selectedRules.length) && !window.confirm('Discard this unsaved violation?'))return false;
+    onClose();return true;
+  });
+  useBackDismiss(showRulePicker,()=>setShowRulePicker(false));
+  useEffect(()=>{if(showRulePicker)resetViewport();},[showRulePicker]);
   const T = TYPES[type];
   const selectedTeamMatches = useMemo(() => {
     if (!teamScopedMatches || creatingNew || !team) return [];
