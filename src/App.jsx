@@ -1836,7 +1836,7 @@ function Tracker(props) {
     return props.role==="judge"?"judging":props.role==="inspection"?"robots":["matches","teams","robots"].includes(saved)?saved:"matches";
   });
   useEffect(()=>{sessionStorage.setItem(`refosWorkspaceView:${eventId}`,view);},[eventId,view]);
-  useEffect(()=>{if(view==="interviews"&&!props.isDeveloper)setView(props.role==="judge"?"judging":"matches");},[view,props.isDeveloper,props.role]);
+  useEffect(()=>{if(view==="interviews")setView(props.role==="judge"?"judging":"matches");},[view,props.isDeveloper,props.role]);
   useLayoutEffect(()=>{window.scrollTo({top:0,left:0,behavior:"instant"});},[view]);
   const [divisions,setDivisions]=useState([]);
   const storageKey=`refosDivision:${eventId}:${props.league?.session?.id||''}`;
@@ -2200,6 +2200,23 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
   const [lastSystemTest, setLastSystemTest] = useState(null);
   const [pushState, setPushState] = useState("checking");
   const [adminUnlocked, setAdminUnlocked] = useState(() => sessionStorage.getItem("refosAdmin") === "1");
+  const defaultViewMode = adminUnlocked || isDeveloper ? 'advanced' : 'simple';
+  const viewModePreferenceKey = `refosViewMode:${isDeveloper?'developer':adminUnlocked?'admin':'staff'}`;
+  const readViewMode = () => {try{const saved=localStorage.getItem(viewModePreferenceKey);return ['simple','advanced'].includes(saved)?saved:defaultViewMode;}catch{return defaultViewMode;}};
+  const [viewMode,setViewMode] = useState(readViewMode);
+  useEffect(()=>{setViewMode(readViewMode());},[viewModePreferenceKey,defaultViewMode]);
+  const simpleViewKeys = ['matches','teams','robots','rulebook','judging'];
+  const visibleViewItems = items => viewMode==='simple' ? items.filter(item=>simpleViewKeys.includes(item.k)) : items;
+  const changeViewMode = mode => {
+    setViewMode(mode);
+    try{localStorage.setItem(viewModePreferenceKey,mode);}catch{}
+    setMobileNavOpen(false);
+  };
+  useEffect(()=>{
+    if(viewMode==='simple'&&!simpleViewKeys.includes(view)){
+      setView(isInspection?'robots':isJudge?'judging':'matches');setQuery('');
+    }
+  },[viewMode,view,isInspection,isJudge,setView]);
   // Display role only. Permissions still use adminUnlocked (server role 'admin'); a Developer
   // is an Admin that the server marked as signed in through the Developer path.
   const myRole = isInspection ? "Inspection" : isEmcee ? "Emcee" : isJudge ? "Judge Advisor" : adminUnlocked ? (isDeveloper ? "Developer" : "Admin") : "Referee";
@@ -4561,6 +4578,10 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
                     <LogOut size={18} aria-hidden="true" /> LOGOUT
                   </button>
                 </div>
+                <fieldset className="border-b border-slate-200 dark:border-slate-700 px-3 py-3">
+                  <legend className="px-1 font-semibold">View mode</legend>
+                  <div className="grid grid-cols-2 gap-2">{['simple','advanced'].map(mode=><label key={mode} className={`flex items-center justify-center gap-1.5 min-h-11 rounded-lg border cursor-pointer ${viewMode===mode?'bg-indigo-50 border-indigo-500 text-indigo-900 dark:bg-indigo-950 dark:text-indigo-100':'border-slate-300 dark:border-slate-600'}`}><input type="radio" name="view-mode" value={mode} checked={viewMode===mode} onChange={()=>changeViewMode(mode)}/>{mode==='simple'?'Simple':'Advanced'}</label>)}</div>
+                </fieldset>
                 {isInspection ? (
                   <>
                     <div className="px-4 py-2 text-[11px] uppercase tracking-wide text-slate-400 flex items-center gap-1.5"><ClipboardCheck size={12} /> Inspection</div>
@@ -4630,12 +4651,11 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
           </div>
         </div>
         {!openTeam && !openMatch && !openRobot && (() => {
-          const navItems = isInspection ? [
+          let navItems = isInspection ? [
             { k: "robots", label: "Robots", Icon: Camera },
             ...((isIQ || rules.length > 0) ? [{ k: "rulebook", label: "Rules", Icon: BookOpen }] : [])
           ] : isJudge ? [
             { k: "judging", label: "Nominations", Icon: Trophy },
-            ...(isDeveloper ? [{ k: "interviews", label: "Judging", Icon: Trophy }] : []),
             { k: "alliances", label: isIQ ? "Finals" : "Alliances", Icon: EliminationBracketIcon }
           ] : [
             { k: "matches", label: "Matches", Icon: ListOrdered },
@@ -4644,10 +4664,10 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
             { k: "robots", label: "Robots", Icon: Camera },
             ...(!isIQ ? [{ k: "alliances", label: "Alliances", Icon: EliminationBracketIcon }] : []),
             { k: "judging", label: "Nominations", Icon: Trophy },
-            ...(isDeveloper ? [{ k: "interviews", label: "Judging", Icon: Trophy }] : []),
             ...(adminUnlocked ? [{ k: "rankings", label: "Rankings", Icon: BarChart3 }] : [])
           ];
           navItems.push({ k: "lost-found", label: "Lost & Found", Icon: Flag });
+          navItems = visibleViewItems(navItems);
           const active = navItems.find((item) => item.k === view) || navItems[0];
           const ActiveIcon = active?.Icon || Menu;
           return (
@@ -4685,12 +4705,11 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
       {divisionSelector}
 
       {!openTeam && !openMatch && !openRobot && !showIdentity && !logFor && !editing && (() => {
-        const primary = isInspection ? [
+        let primary = isInspection ? [
           { k: "robots", label: "Robots", Icon: Camera },
           ...((isIQ || rules.length > 0) ? [{ k: "rulebook", label: "Rules", Icon: BookOpen }] : [])
         ] : isJudge ? [
           { k: "judging", label: "Nominations", Icon: Trophy },
-            ...(isDeveloper ? [{ k: "interviews", label: "Judging", Icon: Trophy }] : []),
           { k: "alliances", label: isIQ ? "Finals" : "Alliances", Icon: EliminationBracketIcon }
         ] : [
           { k: "matches", label: "Matches", Icon: ListOrdered },
@@ -4698,6 +4717,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
           ...((isIQ || rules.length > 0) ? [{ k: "rulebook", label: "Rules", Icon: BookOpen }] : []),
           { k: "robots", label: "Robots", Icon: Camera }
         ];
+        primary = visibleViewItems(primary);
         return (
           <nav className="refos-mobile-bottom sm:hidden" aria-label="Mobile navigation">
             {primary.map(({ k, label, Icon }) => (
@@ -4711,12 +4731,11 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
       })()}
 
       {mobileNavOpen && !openTeam && !openMatch && !openRobot && (() => {
-        const navItems = isInspection ? [
+        let navItems = isInspection ? [
           { k: "robots", label: "Robots", Icon: Camera },
           ...((isIQ || rules.length > 0) ? [{ k: "rulebook", label: "Rules", Icon: BookOpen }] : [])
         ] : isJudge ? [
           { k: "judging", label: "Nominations", Icon: Trophy },
-            ...(isDeveloper ? [{ k: "interviews", label: "Judging", Icon: Trophy }] : []),
           { k: "alliances", label: isIQ ? "Finals" : "Alliances", Icon: EliminationBracketIcon }
         ] : [
           { k: "teams", label: "Teams", Icon: Users },
@@ -4725,7 +4744,6 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
           { k: "robots", label: "Robots", Icon: Camera },
           ...(!isIQ ? [{ k: "alliances", label: "Alliances", Icon: EliminationBracketIcon }] : []),
           { k: "judging", label: "Nominations", Icon: Trophy },
-            ...(isDeveloper ? [{ k: "interviews", label: "Judging", Icon: Trophy }] : []),
           ...(adminUnlocked ? [{ k: "rankings", label: "Rankings", Icon: BarChart3 }] : [])
         ];
         return (
@@ -4736,7 +4754,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
                 <button onClick={() => setMobileNavOpen(false)} className="ml-auto p-1 text-slate-500"><X size={20}/></button>
               </div>
               <div className="p-2">
-                {[...navItems, { k: "lost-found", label: "Lost & Found", Icon: Flag }].map(({ k, label, Icon }) => (
+                {visibleViewItems([...navItems, { k: "lost-found", label: "Lost & Found", Icon: Flag }]).map(({ k, label, Icon }) => (
                   <button key={k} onClick={() => { setView(k); setQuery(""); window.scrollTo({top:0,left:0,behavior:"instant"}); setMobileNavOpen(false); }}
                     className={`w-full px-3 py-3 rounded-xl flex items-center gap-3 text-left font-semibold ${view === k ? "bg-[#0D0F32] text-white" : "text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700"}`}>
                     <Icon size={20}/>
@@ -4914,8 +4932,6 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
             onNominate={(award) => setNominating(award || "sportsmanship")} onDeleteNom={removeNomination}
             onExport={isEmcee ? undefined : () => (isJudge ? exportNominations() : requireAdmin(exportNominations))} />
           </>
-        ) : view === "interviews" && isDeveloper ? (
-          <section className="rounded-xl border p-5"><h3 className="text-xl font-bold">Ref-OS Judging Portal</h3><p className="my-3">Judging setup, groups, interviews and nominations are managed in the standalone judging portal. Judges use Judge login on the Ref-OS main page.</p><a href="/?app=judging" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center rounded border px-4">Open Judging Portal</a></section>
         ) : view === "rulebook" ? (
           (eventSettings?.competition_program?.value?.program || initialEvent.competitionProgram) === "iq" ? <IQRules /> : <RuleBook rules={rules} online={online} accent={brand.accent}
             qaUrl={officialResourcesFor(eventSettings?.rules_template?.value?.ruleset).qaUrl} />
@@ -8225,7 +8241,7 @@ function FeaturesGuide({ isHighlander = true }) {
         <p>In Admin mode, open <b>Event Command Center → Event Setup &amp; Management → Microsoft Store</b> to find both Windows apps.</p>
         <ul className="space-y-1.5">
           <Li><b>Ref-OS Connect</b> syncs Tournament Manager and hosts the local Venue Server. Keep it running while syncing TM.</Li>
-          <Li><b>Ref-OS Judging Portal</b> manages judge groups, individual codes, conflicts, interviews, private notes and live nominations. Judges sign in using <b>Judge login</b> in the Ref-OS main sidebar.</Li>
+          <Li><b>Ref-OS Judging Portal</b> manages judge groups, individual codes, conflicts, interviews, private notes and live nominations. Judges sign in through the standalone Judging Portal.</Li>
         </ul>
       </Section>
 
