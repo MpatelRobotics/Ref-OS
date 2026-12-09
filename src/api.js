@@ -179,6 +179,11 @@ async function readMyMembership(eventId, userId) {
     ({ data, error } = await query("role"));
   }
   if (error) return { error };
+  if(!data?.role){
+    const paired=await supabase.rpc("paired_referee_event_role",{p_event:eventId});
+    if(paired.error)return {error:paired.error};
+    return {data:paired.data?{role:paired.data,developer:false,globalAdmin:false,paired:true}:null};
+  }
   if(data?.nj_developer){const allowed=await supabase.rpc("refos_nj_event",{p_event:eventId});if(allowed.error)return {error:allowed.error};if(!allowed.data)return {data:null};}
   return { data: data?.role ? { role: data.role, globalAdmin:data.role==='admin'&&data.global_admin===true, developer: data.role === "admin" ? (data.nj_developer ? "NJ" : data.developer === true ? (data.name==='REF-OS'?'REF-OS':true) : false) : false } : null };
 }
@@ -187,14 +192,8 @@ export async function getMyEventRole(eventId) {
   if (E2E_MOCK) return null;
   const { data: sessionData } = await supabase.auth.getSession();
   if (!sessionData?.session?.user) return null;
-  const { data, error } = await supabase
-    .from("event_members")
-    .select("role")
-    .eq("event_id", eventId)
-    .eq("user_id", sessionData.session.user.id)
-    .maybeSingle();
-  if (error) return null;
-  return data?.role || null;
+  const {data,error}=await readMyMembership(eventId,sessionData.session.user.id);
+  return error?null:data?.role||null;
 }
 
 // Role plus the server-side Developer flag for this device session ({ role, developer } or null).
@@ -339,14 +338,12 @@ export async function verifyEventSession(eventId) {
   if (!data?.role) return { status: "invalid", reason: "membership" };
   const lifecycle = await listEventLifecycle();
   if (lifecycle?.get(eventId)?.archivedAt) return { status: "archived" };
-  return { status: "valid", role: data.role, developer: data.developer,globalAdmin:!!data.globalAdmin };
+  return { status: "valid", role: data.role, developer: data.developer,globalAdmin:!!data.globalAdmin,paired:!!data.paired };
 }
 
 export async function hasCurrentEventAccess(eventId) {
   if (E2E_MOCK) return true;
-  const { data, error } = await supabase.from("event_members").select("role").eq("event_id", eventId).maybeSingle();
-  if (error) throw error;
-  return !!data?.role;
+  return !!(await getMyEventAccessChecked(eventId));
 }
 
 export async function getIdentityResetVersion(eventId) {

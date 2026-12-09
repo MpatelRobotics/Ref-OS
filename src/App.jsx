@@ -1,3 +1,5 @@
+import {PairedEventSwitcher} from "./components/PairedEvents.jsx";
+import {listPairedEvents} from "./pairedEvents.js";
 import {inspectionTeam, eliminationTeams, inspectionAngle} from "./eliminationInspection.js";
 import {JudgeFieldNoteButton,JudgeFieldNotes} from "./components/JudgeFieldNotes.jsx";
 import {isFullDeveloper,fixedDeveloperIdentity} from "./developerIdentity.js";
@@ -757,7 +759,7 @@ const VERIFIED_ACCESS_PREFIX = "refosVerifiedAccess:";
 const VERIFIED_ACCESS_MAX_AGE = 18 * 60 * 60 * 1000;
 function rememberVerifiedAccess(eventId, access) {
   try {
-    if (access?.role) localStorage.setItem(VERIFIED_ACCESS_PREFIX + eventId, JSON.stringify({ role: access.role, developer: access.developer || false,globalAdmin:!!access.globalAdmin, userId: access.userId || null, at: Date.now() }));
+    if (access?.role) localStorage.setItem(VERIFIED_ACCESS_PREFIX + eventId, JSON.stringify({ role: access.role, developer: access.developer || false,globalAdmin:!!access.globalAdmin, paired:!!access.paired, userId: access.userId || null, at: Date.now() }));
     else localStorage.removeItem(VERIFIED_ACCESS_PREFIX + eventId);
   } catch {}
 }
@@ -823,6 +825,7 @@ export default function App() {
   // Developer (Super Admin) path. Never stored on the device; re-read from the server.
   const [developer, setDeveloper] = useState(false);
   const [globalAdmin,setGlobalAdmin]=useState(false);
+  const [pairedSession,setPairedSession]=useState(false);
   const [lockNotice, setLockNotice] = useState("");
   const [accessChecked, setAccessChecked] = useState(false);
   const [identityChecked, setIdentityChecked] = useState(false);
@@ -855,9 +858,15 @@ export default function App() {
   const [loadErr, setLoadErr] = useState(false);
   const [eventLoadAttempt,setEventLoadAttempt]=useState(0);
 
+  useEffect(()=>{
+    if(!unlocked||!pairedSession)return;
+    let live=true;const check=async()=>{try{const access=await api.getMyEventAccessChecked(activeEventId);if(live&&!access){setUnlocked(false);setPairedSession(false);setEvent(null);}}catch{}};
+    const timer=setInterval(check,15000);window.addEventListener('focus',check);
+    return()=>{live=false;clearInterval(timer);window.removeEventListener('focus',check);};
+  },[unlocked,pairedSession,activeEventId]);
+
   // Volunteer identity is stored per event on this device. Reload it whenever the selected
-  // event changes (including an event restored after a refresh) so one event's name is never
-  // carried into another event.
+  // event changes. An approved paired-event switch copies the current profile first.
   const identityEventRef = useRef(activeEventId);
   useEffect(() => {
     if (identityEventRef.current === activeEventId) return;
@@ -992,6 +1001,7 @@ export default function App() {
         }
         const serverRole = access?.role || null;
         if (!live) return;
+        setPairedSession(!!access?.paired);
         setDeveloper(serverRole === "admin" ? access?.developer || false : false);
         setGlobalAdmin(serverRole === "admin" && !!access?.globalAdmin);
         if (serverRole) {
@@ -1096,7 +1106,7 @@ export default function App() {
 
   // `developerSession` is true only when the server-side Developer check (or the server's own
   // sign-in row) says so; it is never derived from the typed code, a name, or device storage.
-  const unlock = (r, admin, serverRole, credential = "", developerSession = false,globalSession = false) => {
+  const unlock = (r, admin, serverRole, credential = "", developerSession = false,globalSession = false,pairedAccess = false) => {
     const roleText = String(r || serverRole || "").trim().toLowerCase();
     const uiRole = roleText.includes("inspection") ? "inspection" : roleText.includes("judge") ? "judge" : roleText.includes("emcee") ? "emcee" : "ref";
     const enteredCode = String(credential || "").trim().toUpperCase();
@@ -1112,6 +1122,7 @@ export default function App() {
     setLockNotice("");
     setDeveloper(serverRole === "admin" ? developerSession || false : false);
     setGlobalAdmin(serverRole === "admin" && globalSession);
+    setPairedSession(pairedAccess);
     if(developerSession === "NJ"){setMeName("");setMeFullName("");setMePhone("");}
     setRole(uiRole);
     setUnlocked(true);
@@ -1206,7 +1217,7 @@ export default function App() {
       setLockNotice("This device's previous sign-in is no longer valid. Enter an access code to continue.");
       return { ok: false };
     }
-    unlock(check.role, check.role === "admin", check.role, "", check.developer || false,!!check.globalAdmin);
+    unlock(check.role, check.role === "admin", check.role, "", check.developer || false,!!check.globalAdmin,!!check.paired);
     return { ok: true };
   };
 
@@ -1259,7 +1270,24 @@ export default function App() {
   );
   if (!event) return <FullPage>Loading…</FullPage>;
 
-  const renderTracker = (league = null) => <Tracker key={`${event.id}:${syncMode}${league ? `:${league.session.id}` : ""}`} league={league} initialEvent={event} meName={who.nickname} meFullName={who.fullName} mePhone={who.phone} isDeveloper={developer} isGlobalAdmin={globalAdmin} role={role} theme={theme} onToggleTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} textScale={textScale} onCycleTextSize={cycleTextSize} onEditName={saveIdentity} onLock={lock} onLockToEventLogin={lockToEventLogin} onChooseEvent={chooseAnotherEvent}
+  // Switching reuses the authenticated device session while every workspace stays event-scoped.
+  const switchPairedEvent = async id => {
+    const pair=await listPairedEvents(activeEventId);
+    if(!pair.some(row=>row.id===id))throw Error("These events are no longer paired.");
+    const access=await api.getMyEventAccessChecked(id);
+    if(!access)throw Error("Access to the paired event is unavailable. Check with event leadership.");
+    const version=await api.getIdentityResetVersion(id);
+    localStorage.setItem(`refosIdentityResetVersion:${id}`,version);
+    localStorage.setItem(identityKey(id),JSON.stringify(who));
+    const section=sessionStorage.getItem(`refosWorkspaceView:${activeEventId}`);
+    if(["matches","teams","robots"].includes(section))sessionStorage.setItem(`refosWorkspaceView:${id}`,section);
+    const targetRole=access.role==='admin'?'ref':access.role;
+    localStorage.setItem(`refosQuickStart:${id}:${targetRole}`,'1');
+    clearDeviceLock(id);
+    if(isVenueMode())rememberVerifiedAccess(id,access);
+    chooseEvent(id);
+  };
+  const renderTracker = (league = null) => <Tracker key={`${event.id}:${syncMode}${league ? `:${league.session.id}` : ""}`} league={league} pairedEventSelector={<PairedEventSwitcher eventId={activeEventId} onSwitch={switchPairedEvent}/>} initialEvent={event} meName={who.nickname} meFullName={who.fullName} mePhone={who.phone} isDeveloper={developer} isGlobalAdmin={globalAdmin} role={role} theme={theme} onToggleTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} textScale={textScale} onCycleTextSize={cycleTextSize} onEditName={saveIdentity} onLock={lock} onLockToEventLogin={lockToEventLogin} onChooseEvent={chooseAnotherEvent}
     onEventArchived={() => setArchivedNoticeId(event.id)} onArchivedBySelf={chooseAnotherEvent}
     onEventFormatChanged={(updated) => setEvent((current) => ({ ...current, ...(updated || {}), format: "league" }))} />;
   // League events choose (or follow) a session before the workspace opens. Tournaments are unchanged.
@@ -1801,7 +1829,11 @@ const ConfigError = () => (
 // Division navigation: select a division and reset the page when switching main sections.
 function Tracker(props) {
   const eventId=props.initialEvent.id;
-  const [view, setView] = useState(props.role === "judge" ? "judging" : props.role === "inspection" ? "robots" : "matches");
+  const [view, setView] = useState(()=>{
+    const saved=sessionStorage.getItem(`refosWorkspaceView:${eventId}`);
+    return props.role==="judge"?"judging":props.role==="inspection"?"robots":["matches","teams","robots"].includes(saved)?saved:"matches";
+  });
+  useEffect(()=>{sessionStorage.setItem(`refosWorkspaceView:${eventId}`,view);},[eventId,view]);
   useEffect(()=>{if(view==="interviews"&&!props.isDeveloper)setView(props.role==="judge"?"judging":"matches");},[view,props.isDeveloper,props.role]);
   useLayoutEffect(()=>{window.scrollTo({top:0,left:0,behavior:"instant"});},[view]);
   const [divisions,setDivisions]=useState([]);
@@ -1819,7 +1851,7 @@ function Tracker(props) {
   </EventTmSync>;
 }
 // Event workspace: state and actions belong to the selected event, division, and league session.
-function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divisionSelector=null, onSaveDivisions, onDiscoverTmDivisions, league = null, initialEvent, meName, meFullName, mePhone, isDeveloper = false, isGlobalAdmin = false, role, theme, onToggleTheme, textScale, onCycleTextSize, onEditName, onLock, onLockToEventLogin, onChooseEvent, onEventArchived, onArchivedBySelf, onEventFormatChanged }) {
+function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divisionSelector=null, pairedEventSelector=null, onSaveDivisions, onDiscoverTmDivisions, league = null, initialEvent, meName, meFullName, mePhone, isDeveloper = false, isGlobalAdmin = false, role, theme, onToggleTheme, textScale, onCycleTextSize, onEditName, onLock, onLockToEventLogin, onChooseEvent, onEventArchived, onArchivedBySelf, onEventFormatChanged }) {
   // League events: this workspace is bound to ONE league session (league.session). Session-scoped
   // reads and writes are limited to it by api.js; null for Tournament events.
   const leagueSessionId = league?.session?.id || null;
@@ -4644,6 +4676,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
         })()}
       </header>
 
+      {pairedEventSelector}
       {divisionSelector}
 
       {!openTeam && !openMatch && !openRobot && !showIdentity && !logFor && !editing && (() => {

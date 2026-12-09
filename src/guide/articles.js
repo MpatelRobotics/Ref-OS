@@ -366,6 +366,13 @@ add("robot-configurations", "Inspection", "Robot configuration flags and reminde
   ["photos", "matches"],
   "zip tie ziptie wall multiple configurations add-ons warning");
 
+
+add('paired-events', 'Event Setup', 'Pair two events for shared referee login', ADMIN,
+ 'Let referees and inspectors switch between two events after one sign-in.', 'When HS and MS inspections share the same staff.',
+ ['Open Event Setup & Settings, then Paired events.', 'Choose the second event. Enter its admin code unless you already have admin access to both events or developer access.', 'Choose Pair events. The pairing applies immediately.', 'Staff sign in to either event and create their profile once. Use the Event toggle above the Division selector to switch.', 'Confirm the selected event before taking pictures or logging observations. Records stay separate.', 'To end shared access, choose Remove pairing from either event.'],
+ 'Each event can have one paired partner. Referees and inspectors receive the appropriate field access in the other event.',
+ 'Pairing does not share admin or private judging permissions. Event setup must be complete and both events must be active.', [], 'paired shared login hs ms inspection event toggle');
+
 export const GUIDE_ARTICLES = articles;
 export function visibleArticles(role) {
   return articles.filter((a) => a.roles.includes(role));

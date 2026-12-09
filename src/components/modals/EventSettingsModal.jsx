@@ -1,3 +1,4 @@
+import {PairedEventSettings} from "../PairedEvents.jsx";
 import DivisionSetup from "../DivisionSetup.jsx";
 import {validateDivisions} from "../../divisionConfiguration.js";
 import EventLocationFields from '../EventLocationFields.jsx';
@@ -200,12 +201,13 @@ export default function EventSettingsModal({ isDeveloper = false, signatureEvent
           <Settings size={19} className="text-slate-600 dark:text-slate-300" />
           <div className="min-w-0">
             <h2 className="font-bold text-slate-900 dark:text-slate-100">Event Setup &amp; Settings</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">Only changes this event · updates for everyone at this event</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">Event setup, divisions and paired event access</p>
           </div>
           <button onClick={onClose} disabled={saving} className="ml-auto min-h-[44px] min-w-[44px] grid place-items-center text-slate-400 disabled:opacity-40" aria-label="Close"><X size={22} /></button>
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 space-y-6">
+          {event?.id && <PairedEventSettings eventId={event.id}/>}
           {/* Live preview */}
           <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
             <div className="h-1.5" style={{ backgroundColor: accent || "#94A3B8" }} />
