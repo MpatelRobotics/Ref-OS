@@ -1,3 +1,4 @@
+import {AIR_RULES} from './airRules.js';
 import {assertEventCodeProgram} from '../supabase/functions/_shared/competitionProgram.js';
 import {createSessionEnsurer} from "./anonymousSession.js";
 import {sampleRobotPhoto} from './sampleRobotPhotos.js';
@@ -1271,7 +1272,7 @@ export async function getEventCompetitionProgram(eventId) {
   try {
     const {data,error} = await supabase.rpc("get_event_competition_program", {p_event:eventId});
     if (error) throw error;
-    if (!["iq","v5","vexu"].includes(data)) throw new Error("Competition program is unavailable.");
+    if (!["iq","v5","vexu","air"].includes(data)) throw new Error("Competition program is unavailable.");
     const row = {key:"competition_program",value:{program:data},updatedAt:0,updatedBy:""};
     saveReadCache(eventId,"competition_program",[row]);
     return row;
@@ -1419,6 +1420,7 @@ export async function clearAlliances(eventId) {
 
 /* ================= rulebook ================= */
 export async function listRules(eventId) {
+  try {if((await getEventCompetitionProgram(eventId))?.value?.program==='air')return AIR_RULES;}catch{}
   const highlander = eventId === "11111111-1111-4111-8111-111111111111";
   if (E2E_MOCK) return highlander ? OFFLINE_RULES : [];
   try {
@@ -2044,7 +2046,7 @@ export async function updateSyncedMatchField(eventId, { phase, num, field, exist
 
 export async function updateExistingVexScore(eventId,row){
  const {existing}=row;
- let query=supabase.from('matches').update({red_score:row.redScore,blue_score:row.blueScore,winner:row.program==='iq'?null:row.redScore>row.blueScore?'red':row.blueScore>row.redScore?'blue':'tie'})
+ let query=supabase.from('matches').update({red_score:row.redScore,blue_score:row.blueScore,winner:['iq','air'].includes(row.program)?null:row.redScore>row.blueScore?'red':row.blueScore>row.redScore?'blue':'tie'})
  .eq('event_id',eventId).eq('division_id',0).eq('phase',row.phase).eq('num',Number(row.num))
  .contains('red',existing.red).containedBy('red',existing.red).contains('blue',existing.blue).containedBy('blue',existing.blue);
  const session=leagueSessionFor(eventId);query=session?query.eq('session_id',session):query.is('session_id',null);

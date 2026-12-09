@@ -66,7 +66,7 @@ export default function PublicEventSchedule({ eventId, eventName, onBack, fetchS
     .filter(match => !search || [...match.red, ...match.blue].some(teamMatches))
     .sort((a, b) => a.phase === b.phase ? tmMatchOrder(a, b) : 0) || [];
   const ranks = Object.entries(scope?.ranks || {}).filter(([number]) => teamMatches(number)).sort((a, b) => a[1] - b[1]);
-  const iq = data?.program === "iq";
+  const iq = ["iq","air"].includes(data?.program);
 
   return (
     <main className="min-h-screen bg-slate-100 p-4 text-slate-900 dark:bg-slate-950 dark:text-slate-100">

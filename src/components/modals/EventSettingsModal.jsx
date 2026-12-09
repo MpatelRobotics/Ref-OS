@@ -164,7 +164,7 @@ export default function EventSettingsModal({ isDeveloper = false, signatureEvent
     };
     const fieldsChanged = FIELD_KEYS.some((key) => cleanedFields[key] !== initial.fields[key]);
     const nameChanged = cleanName !== initial.name;
-    const cleanSetup={...setup,quals:Number(setup.quals)||0,practice:Number(setup.practice)||0,bracket:setup.competitionProgram==='iq'?0:Number(setup.bracket),finalsBestOf:setup.competitionProgram==='iq'?1:Number(setup.finalsBestOf)};
+    const cleanSetup={...setup,quals:Number(setup.quals)||0,practice:Number(setup.practice)||0,bracket:['iq','air'].includes(setup.competitionProgram)?0:Number(setup.bracket),finalsBestOf:['iq','air'].includes(setup.competitionProgram)?1:Number(setup.finalsBestOf)};
     const setupChanged=Object.keys(initialSetup).some(key=>cleanSetup[key]!==initialSetup[key]);
     const photoRequirementsChanged = JSON.stringify(photoRequirements) !== JSON.stringify(initialPhotoRequirements);
     if (!(isDeveloper && signatureDraft!==signatureEvent) && !divisionsChanged && !locationChanged && !setupChanged && timezone===eventTimezone && count === initialCount && !nameChanged && !fieldsChanged && !photoRequirementsChanged && !Object.values(identityChanged).some(Boolean)) { onClose(); return; }
@@ -296,8 +296,8 @@ export default function EventSettingsModal({ isDeveloper = false, signatureEvent
             <label className="block text-sm font-semibold">Practice matches (optional)
               <input type="number" min="0" step="1" inputMode="numeric" value={setup.practice} onChange={e=>setSetupField('practice',e.target.value.replace(/\D/g,''))} className={inputClass}/>
             </label>
-            {setup.competitionProgram==='iq'
-              ? <p className="rounded-lg bg-sky-50 p-3 text-sm dark:bg-sky-950/30">IQ uses ranked partner finals, with one match per partnership. Review pairings in the Finals tab after importing official qualification ranks.</p>
+            {['iq','air'].includes(setup.competitionProgram)
+              ? <p className="rounded-lg bg-sky-50 p-3 text-sm dark:bg-sky-950/30">{program === 'air' ? 'AIR finals use official alliance selection. Import the confirmed partnerships, finals schedule and results.' : 'Teamwork uses partner finals, with one match per partnership. Review pairings in the Finals tab after importing official qualification ranks.'}</p>
               : <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="block text-sm font-semibold">Elimination bracket<select value={setup.bracket} onChange={e=>setSetupField('bracket',Number(e.target.value))} className={inputClass}><option value="0">None</option><option value="4">Top 4</option><option value="8">Top 8</option><option value="16">Top 16</option></select></label>
                 <label className="block text-sm font-semibold">Finals<select value={setup.finalsBestOf} onChange={e=>setSetupField('finalsBestOf',Number(e.target.value))} disabled={Number(setup.bracket)===0} className={inputClass}><option value="1">Single</option><option value="3">Best of 3</option></select></label>

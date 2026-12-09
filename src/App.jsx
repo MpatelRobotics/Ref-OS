@@ -1,3 +1,5 @@
+import AirRules from './components/AirRules.jsx';
+import {AIR_RULES} from './airRules.js';
 import {resetViewport} from './resetViewport.js';
 import useBackDismiss from './useBackDismiss.js';
 import {PairedEventSwitcher} from "./components/PairedEvents.jsx";
@@ -667,7 +669,7 @@ const elimCounts = (bracket) => {
 };
 const phaseCount = (phase, event) => {
   if (!event) return null;
-  if (event.competitionProgram === "iq" && phase === "final") return null;
+  if (["iq","air"].includes(event.competitionProgram) && phase === "final") return null;
   if (phase === "qual") return event.quals > 0 ? event.quals : null;
   if (phase === "practice") return event.practice > 0 ? event.practice : null;
   if (phase === "final") return event.bracket ? (event.finalsBestOf || 1) : null;
@@ -675,7 +677,7 @@ const phaseCount = (phase, event) => {
   return phase in ec ? ec[phase] : null;
 };
 const availablePhases = (event) => MATCH_PHASES.filter((p) => {
-  if (event?.competitionProgram === "iq") return p.key.startsWith("skills") || ["qual","practice","final","none"].includes(p.key);
+  if (["iq","air"].includes(event?.competitionProgram)) return p.key.startsWith("skills") || ["qual","practice","final","none"].includes(p.key);
   if (p.key.startsWith("skills") || ["qual", "practice", "none", "final"].includes(p.key)) return true;
   if (!event?.bracket) return true;
   return p.key in elimCounts(event.bracket);
@@ -1467,7 +1469,7 @@ const EventSelector = ({ events, loading, error, onChoose, onCreated, onReload, 
   const [archivedNotice, setArchivedNotice] = useState("");
   const activeEvents = events.filter((ev) => !ev.archivedAt && !deletedIds.has(ev.id) && !isDemoEvent(ev.id) && ev.id !== RETIRED_IQ_DEMO_ID);
   const selectorEvents = developerPage ? events.filter(ev => !deletedIds.has(ev.id) && (developerSession.scope !== "NJ" || ["NJ","New Jersey"].includes(eventDirectoryLocation(ev).state))) : activeEvents;
-  const programs = ["iq", "v5", "vexu"].map(program => ({
+  const programs = ["iq", "v5", "vexu", "air"].map(program => ({
     program,
     groups: groupEventsByState(selectorEvents.filter(event => (event.competitionProgram || "v5") === program)),
   })).filter(section => section.groups.length);
@@ -1544,7 +1546,7 @@ const EventSelector = ({ events, loading, error, onChoose, onCreated, onReload, 
     if (vexLookupBusy || saving) return;
     const cleanName = name.trim();
     const cleanCode = adminCode.trim().toUpperCase();
-    if (!["iq","v5","vexu"].includes(competitionProgram)) return setCreateError("Choose VEX IQ, V5RC or VEX U.");
+    if (!["iq","v5","vexu","air"].includes(competitionProgram)) return setCreateError("Choose VEX IQ, V5RC, VEX U or VEX AIR.");
     if (vexEvent && detectEventProgram(vexEvent) && detectEventProgram(vexEvent) !== competitionProgram) return setCreateError("The selected program does not match the VEX event lookup. Choose the matching program or clear the lookup.");
     const locationError=eventLocationError(directoryLocation);
     if(locationError) return setCreateError(locationError);
@@ -1554,7 +1556,7 @@ const EventSelector = ({ events, loading, error, onChoose, onCreated, onReload, 
     setCreateError("");
     try {
       const ev = await api.createVexEvent(cleanName, cleanCode, format);
-      try { await api.upsertEventSetting(ev.id, "competition_program", { program:competitionProgram, label:programLabel(competitionProgram), manual:competitionProgram === "iq" ? "levelup-2.1" : null }); } catch { alert("The event was created, but its competition program could not be saved. Ask an Admin to set the program in Event Setup & Settings; do not create a duplicate event."); }
+      try { await api.upsertEventSetting(ev.id, "competition_program", { program:competitionProgram, label:programLabel(competitionProgram), manual:competitionProgram === "air" ? "pick-and-drop-1.2" : competitionProgram === "iq" ? "levelup-2.1" : null }); } catch { alert("The event was created, but its competition program could not be saved. Ask an Admin to set the program in Event Setup & Settings; do not create a duplicate event."); }
       try {
         await api.upsertEventSetting(ev.id, "event_location", {...directoryLocation,state:directoryLocation.state.trim()});
       } catch {
@@ -2093,8 +2095,10 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
 
   const [programLookupError, setProgramLookupError] = useState("");
   const storedProgram = eventSettings?.competition_program?.value?.program || initialEvent.competitionProgram || 'v5';
-  const competitionProgram = storedProgram==='v5'&&eventCodeProgram(eventSettings?.vex_event?.value?.code)==='vexu'?'vexu':storedProgram;
-  const isIQ = competitionProgram === 'iq';
+  const competitionProgram = storedProgram==='v5'&&['vexu','air'].includes(eventCodeProgram(eventSettings?.vex_event?.value?.code))?eventCodeProgram(eventSettings?.vex_event?.value?.code):storedProgram;
+  const isAIR = competitionProgram === 'air';
+  // Existing isIQ UI flags select shared-score teamwork layouts for both programs.
+  const isIQ = competitionProgram === 'iq' || isAIR;
   const requiredRobotPhotos = normalizeRequiredRobotPhotos(eventSettings?.robot_photo_requirements?.value?.required);
   const [photoRequirementsError, setPhotoRequirementsError] = useState("");
 
@@ -3111,7 +3115,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
         setEventSettings((cur) => ({ ...cur, field_names: savedFields }));
       }
       if (setup?.competitionProgram) {
-        const saved=await api.upsertEventSetting(eventId,"competition_program",{program:setup.competitionProgram,label:programLabel(setup.competitionProgram),manual:setup.competitionProgram==="iq"?"levelup-2.1":null},meName);
+        const saved=await api.upsertEventSetting(eventId,"competition_program",{program:setup.competitionProgram,label:programLabel(setup.competitionProgram),manual:setup.competitionProgram==="air"?"pick-and-drop-1.2":setup.competitionProgram==="iq"?"levelup-2.1":null},meName);
         rememberSettingWrite(saved);
         setEventSettings(current=>({...current,competition_program:saved}));
       }
@@ -3238,7 +3242,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
   };
 
   const importAlliancesFile = async (file) => {
-    if (isIQ) { alert("IQ uses ranked partner finals. Use the IQ Finals tab or import its schedule."); return; }
+    if (isIQ) { alert((isAIR?"AIR finals use official alliance selection. Import the confirmed finals schedule.":"IQ uses ranked partner finals. Use the IQ Finals tab or import its schedule.")); return; }
     if (!file) return;
     if (highlanderDemoLocked) { explainDemoLock(); return; }
     try {
@@ -3660,6 +3664,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
     .filter(([key]) => key.startsWith(iqTiebreakPrefix))
     .map(([key, row]) => [key.slice(iqTiebreakPrefix.length), row.value]));
   const saveIqTiebreak = async (match, round, stopTime) => {
+    if (isAIR) throw new Error("AIR finals tiebreakers must be imported from the official controller.");
     if (!adminUnlocked || !isIQ || match.phase !== "final") throw new Error("Event admin access is required.");
     if (![0, 1, 2].includes(round) || stopTime != null && (!Number.isInteger(stopTime) || stopTime < 0 || stopTime > 60)) {
       throw new Error("Enter a Match Stop Time from 0 to 60 seconds.");
@@ -3671,7 +3676,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
   };
   // IQ imports: preserve shared scores and validate changes to scored partnerships.
   const importIQRows = async (rows) => {
-    if (!adminUnlocked || !isIQ || highlanderDemoLocked) throw new Error("IQ match imports require Admin access to this IQ event.");
+    if (!adminUnlocked || !isIQ || highlanderDemoLocked) throw new Error("Teamwork match imports require Admin access to this event.");
     const targetSession = api.leagueSessionFor(eventId);
     for (const row of rows) {
       const old = matches[tmMatchKey(row.phase, row.num)];
@@ -3691,7 +3696,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
   const importIQFile = async (file) => {
     try {
       const rows = parseIQMatches(await file.text(), file.name, parseCSV);
-      if (!await confirmImport({title:"IQ teamwork matches — change preview", chips:[{label:`${rows.length} matches in the current event/session`},{label:"Partner teams; one shared score"}], warnings:rows.map(row=>`${row.phase} ${row.num}: ${iqTeams(row).join(" + ")}${row.redScore == null ? " · score unchanged" : " · score " + row.redScore}`)})) return;
+      if (!await confirmImport({title:`${isAIR?"AIR":"IQ"} teamwork matches — change preview`, chips:[{label:`${rows.length} matches in the current event/session`},{label:"Partner teams; one shared score"}], warnings:rows.map(row=>`${row.phase} ${row.num}: ${iqTeams(row).join(" + ")}${row.redScore == null ? " · score unchanged" : " · score " + row.redScore}`)})) return;
       await importIQRows(rows);
     } catch (error) { alert("IQ import failed: " + error.message + " Review and retry; some writes may have saved."); }
   };
@@ -4204,7 +4209,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
     for (const v of viols) { m[v.team] = m[v.team] || { total: 0, minor: 0, major: 0, inspection: 0 }; m[v.team].total++; m[v.team][v.type]++; }
     return m;
   }, [viols]);
-  const workflowRules = isIQ ? IQ_RULES : rules;
+  const workflowRules = isAIR ? AIR_RULES : isIQ ? IQ_RULES : rules;
   const knownRules = useMemo(() => {
     const m = {};
     for (const v of viols) {
@@ -4670,7 +4675,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
         </div>
         {!openTeam && !openMatch && !openRobot && (() => {
           let navItems = isInspection ? [
-            { k: "robots", label: "Robots", Icon: Camera },
+            { k: "robots", label: isAIR ? "Drones" : "Robots", Icon: Camera },
             ...((isIQ || rules.length > 0) ? [{ k: "rulebook", label: "Rules", Icon: BookOpen }] : [])
           ] : isJudge ? [
             { k: "judging", label: "Nominations", Icon: Trophy },
@@ -4679,7 +4684,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
             { k: "matches", label: "Matches", Icon: ListOrdered },
             { k: "teams", label: "Teams", Icon: Users },
             ...((isIQ || rules.length > 0) ? [{ k: "rulebook", label: "Rules", Icon: BookOpen }] : []),
-            { k: "robots", label: "Robots", Icon: Camera },
+            { k: "robots", label: isAIR ? "Drones" : "Robots", Icon: Camera },
             ...(!isIQ ? [{ k: "alliances", label: "Alliances", Icon: EliminationBracketIcon }] : []),
             { k: "judging", label: "Nominations", Icon: Trophy },
             ...(adminUnlocked ? [{ k: "rankings", label: "Rankings", Icon: BarChart3 }] : [])
@@ -4724,7 +4729,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
 
       {!openTeam && !openMatch && !openRobot && !showIdentity && !logFor && !editing && (() => {
         let primary = isInspection ? [
-          { k: "robots", label: "Robots", Icon: Camera },
+          { k: "robots", label: isAIR ? "Drones" : "Robots", Icon: Camera },
           ...((isIQ || rules.length > 0) ? [{ k: "rulebook", label: "Rules", Icon: BookOpen }] : [])
         ] : isJudge ? [
           { k: "judging", label: "Nominations", Icon: Trophy },
@@ -4733,7 +4738,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
           { k: "matches", label: "Matches", Icon: ListOrdered },
           { k: "teams", label: "Teams", Icon: Users },
           ...((isIQ || rules.length > 0) ? [{ k: "rulebook", label: "Rules", Icon: BookOpen }] : []),
-          { k: "robots", label: "Robots", Icon: Camera }
+          { k: "robots", label: isAIR ? "Drones" : "Robots", Icon: Camera }
         ];
         primary = visibleViewItems(primary);
         return (
@@ -4750,7 +4755,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
 
       {mobileNavOpen && !openTeam && !openMatch && !openRobot && (() => {
         let navItems = isInspection ? [
-          { k: "robots", label: "Robots", Icon: Camera },
+          { k: "robots", label: isAIR ? "Drones" : "Robots", Icon: Camera },
           ...((isIQ || rules.length > 0) ? [{ k: "rulebook", label: "Rules", Icon: BookOpen }] : [])
         ] : isJudge ? [
           { k: "judging", label: "Nominations", Icon: Trophy },
@@ -4759,7 +4764,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
           { k: "teams", label: "Teams", Icon: Users },
           { k: "matches", label: "Matches", Icon: ListOrdered },
           ...((isIQ || rules.length > 0) ? [{ k: "rulebook", label: "Rules", Icon: BookOpen }] : []),
-          { k: "robots", label: "Robots", Icon: Camera },
+          { k: "robots", label: isAIR ? "Drones" : "Robots", Icon: Camera },
           ...(!isIQ ? [{ k: "alliances", label: "Alliances", Icon: EliminationBracketIcon }] : []),
           { k: "judging", label: "Nominations", Icon: Trophy },
           ...(adminUnlocked ? [{ k: "rankings", label: "Rankings", Icon: BarChart3 }] : [])
@@ -4917,12 +4922,12 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
           <TeamDetail team={teams.find((t) => t.number === openTeam)} viols={viols.filter((v) => v.team === openTeam)} record={isIQ ? undefined : teamRecords[openTeam]}
             onLog={highlanderDemoLocked ? undefined : () => {setLogFor(openTeam); const m=matches[openMatch];setLogMatch(m?{phase:m.phase,num:m.num}:null);}} onDeleteViolation={deleteViolation} onEditViolation={setEditing} canManageViolation={(v) => !highlanderDemoLocked && (adminUnlocked || !!currentUserId && v.byUserId === currentUserId)} onDeleteTeam={deleteTeam} canDeleteTeam={adminUnlocked && !highlanderDemoLocked} watch={teamWatch[openTeam] || []} meName={meName} onAddWatch={addWatchNote} onRemoveWatch={removeWatchNote} onOpenPhoto={setLightbox} emcee={isEmcee} />
         ) : openMatch ? (
-          <MatchDetail onViewTeamHistory={viewMatchTeamHistory} judgeNoteContext={!isEmcee&&!isInspection&&!highlanderDemoLocked?{eventId,sessionId:leagueSessionId,divisionId,meName,teams}:null} configurationWarnings={configurationWarnings} zipTiePhotos={zipTiePhotos} isIQ={isIQ} tmTimes={eventSettings?.tm_match_times?.value?.rows||[]} eventTimezone={eventSettings?.event_timezone?.value?.zone||'UTC'} tmActivity={eventSettings?.tm_field_activity?.value} match={matches[openMatch]} matches={matches} teamName={teamNameMap} teamRank={teamRankMap} teamWatch={teamWatch} viols={viols} onNav={setOpenMatch} fieldNames={fieldNames}
+          <MatchDetail isAIR={isAIR} onViewTeamHistory={viewMatchTeamHistory} judgeNoteContext={!isEmcee&&!isInspection&&!highlanderDemoLocked?{eventId,sessionId:leagueSessionId,divisionId,meName,teams}:null} configurationWarnings={configurationWarnings} zipTiePhotos={zipTiePhotos} isIQ={isIQ} tmTimes={eventSettings?.tm_match_times?.value?.rows||[]} eventTimezone={eventSettings?.event_timezone?.value?.zone||'UTC'} tmActivity={eventSettings?.tm_field_activity?.value} match={matches[openMatch]} matches={matches} teamName={teamNameMap} teamRank={teamRankMap} teamWatch={teamWatch} viols={viols} onNav={setOpenMatch} fieldNames={fieldNames}
             fieldLog={fieldLog} fieldResetChecks={fieldResetChecks} onVerifyFieldReset={verifyFieldResetQuadrant} onResetFieldReset={resetFieldResetMatch}
             onAddField={addFieldLog} onRemoveField={removeFieldLog} meName={meName} canDelete={adminUnlocked}
             onLogTeam={highlanderDemoLocked ? undefined : (n) => { const m = matches[openMatch]; setLogFor(n); setLogMatch(m ? { phase: m.phase, num: m.num } : null); }} onOpenPhoto={setLightbox} onDeleteViolation={deleteViolation} onEditViolation={setEditing} canManageViolation={(v) => !highlanderDemoLocked && (adminUnlocked || !!currentUserId && v.byUserId === currentUserId)} emcee={isEmcee} />
         ) : openRobot ? (
-          <RobotDetail key={`${eventId}:${leagueSessionId || ""}:${openRobot}`} eventId={eventId} sessionId={leagueSessionId} onReferenceSaved={row=>setRobotStartRows(current=>[...current.filter(item=>item.id!==row.id),row])} meName={meName} canEditAttendance={!isJudge&&!isEmcee&&!highlanderDemoLocked} requiredRobotPhotos={requiredRobotPhotos} isIQ={isIQ} team={inspectionTeam(teams.find((t) => t.number === openRobot), robotStage, divisionId)} elimination={robotStage === "elimination"} onAddPhoto={(number,data,angle)=>addRobotPhoto(number,data,inspectionAngle(angle,robotStage,divisionId))} onRemovePhoto={removeRobotPhoto} onRemovePendingPhoto={removePendingRobotPhoto} onOpenPhoto={setLightbox} canTakePhotos={!isEmcee} canDeletePhotos={!isInspection && !isEmcee} />
+          <RobotDetail isAIR={isAIR} key={`${eventId}:${leagueSessionId || ""}:${openRobot}`} eventId={eventId} sessionId={leagueSessionId} onReferenceSaved={row=>setRobotStartRows(current=>[...current.filter(item=>item.id!==row.id),row])} meName={meName} canEditAttendance={!isJudge&&!isEmcee&&!highlanderDemoLocked} requiredRobotPhotos={requiredRobotPhotos} isIQ={isIQ&&!isAIR} team={inspectionTeam(teams.find((t) => t.number === openRobot), robotStage, divisionId)} elimination={robotStage === "elimination"} onAddPhoto={(number,data,angle)=>addRobotPhoto(number,data,inspectionAngle(angle,robotStage,divisionId))} onRemovePhoto={removeRobotPhoto} onRemovePendingPhoto={removePendingRobotPhoto} onOpenPhoto={setLightbox} canTakePhotos={!isEmcee} canDeletePhotos={!isInspection && !isEmcee} />
         ) : view === "lost-found" ? (
           <LostFoundBoard embedded key={eventId} eventId={eventId} eventName={event?.name || "Current event"} meName={meName} canManage={adminUnlocked}/>
         ) : view === "matches" ? (
@@ -4930,8 +4935,8 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
             <div className="flex flex-wrap gap-2 mb-4" aria-label="IQ match categories">
               {[["qual", "Qualifications"], ["practice", "Practice"], ["final", "Finals"]].map(([phase, label]) => <button key={phase} type="button" aria-pressed={iqPhase === phase} onClick={() => setIqPhase(phase)} className={`min-h-11 flex-1 rounded-lg border px-2 text-sm font-semibold ${iqPhase === phase ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900" : "bg-white dark:bg-slate-800"}`}>{label}</button>)}
             </div>
-            <IQMatches key={`iq-matches-${eventId}-${leagueSessionId || ""}`} target={`${event?.name || "Event"}${league ? " · " + league.sessionName(leagueSessionId) : ""}`} finals={iqPhase === "final"} tiebreaks={iqTiebreaks} onSaveTiebreak={saveIqTiebreak} matches={matches} teams={teams} query={query} setQuery={setQuery} onOpen={openMatchFromList} canEdit={adminUnlocked} onImport={importIQRows} onCreateFinals={importIQRows} renderMatches={rows=><MatchList zipTiePhotos={zipTiePhotos} isIQ fixedTab={iqPhase} remembered={matchListState} matches={Object.fromEntries(rows.map(row=>[row.id,row]))} teamName={teamNameMap} teamRank={teamRankMap} viols={viols.filter(v => !league || (v.sessionId || league.legacySessionId) === leagueSessionId)} fieldLog={fieldLog} query={query} setQuery={setQuery} onOpen={openMatchFromList} canAdd={false} emcee={isEmcee} fieldNames={fieldNames} />} parseCSV={parseCSV} />
-          </> : <MatchList zipTiePhotos={zipTiePhotos} remembered={matchListState} tmTimes={eventSettings?.tm_match_times?.value?.rows||[]} eventTimezone={eventSettings?.event_timezone?.value?.zone||'UTC'} tmActivity={eventSettings?.tm_field_activity?.value} matches={matches} teamName={teamNameMap} teamRank={teamRankMap} viols={viols.filter(v => !league || (v.sessionId || league.legacySessionId) === leagueSessionId)} fieldLog={fieldLog} query={query} setQuery={setQuery} onOpen={openMatchFromList} canAdd={adminUnlocked && !highlanderDemoLocked} onAddMatch={() => requireAdmin(() => setAddMatchOpen(true))} emcee={isEmcee} fieldNames={fieldNames} />
+            <IQMatches program={competitionProgram} key={`iq-matches-${eventId}-${leagueSessionId || ""}`} target={`${event?.name || "Event"}${league ? " · " + league.sessionName(leagueSessionId) : ""}`} finals={iqPhase === "final"} tiebreaks={iqTiebreaks} onSaveTiebreak={saveIqTiebreak} matches={matches} teams={teams} query={query} setQuery={setQuery} onOpen={openMatchFromList} canEdit={adminUnlocked} onImport={importIQRows} onCreateFinals={importIQRows} renderMatches={rows=><MatchList isAIR={isAIR} zipTiePhotos={zipTiePhotos} isIQ fixedTab={iqPhase} remembered={matchListState} matches={Object.fromEntries(rows.map(row=>[row.id,row]))} teamName={teamNameMap} teamRank={teamRankMap} viols={viols.filter(v => !league || (v.sessionId || league.legacySessionId) === leagueSessionId)} fieldLog={fieldLog} query={query} setQuery={setQuery} onOpen={openMatchFromList} canAdd={false} emcee={isEmcee} fieldNames={fieldNames} />} parseCSV={parseCSV} />
+          </> : <MatchList isAIR={isAIR} zipTiePhotos={zipTiePhotos} remembered={matchListState} tmTimes={eventSettings?.tm_match_times?.value?.rows||[]} eventTimezone={eventSettings?.event_timezone?.value?.zone||'UTC'} tmActivity={eventSettings?.tm_field_activity?.value} matches={matches} teamName={teamNameMap} teamRank={teamRankMap} viols={viols.filter(v => !league || (v.sessionId || league.legacySessionId) === leagueSessionId)} fieldLog={fieldLog} query={query} setQuery={setQuery} onOpen={openMatchFromList} canAdd={adminUnlocked && !highlanderDemoLocked} onAddMatch={() => requireAdmin(() => setAddMatchOpen(true))} emcee={isEmcee} fieldNames={fieldNames} />
         ) : view === "robots" ? (
           <>
             <div className="mb-4 flex gap-2" role="tablist" aria-label="Robot inspection stages">
@@ -4939,19 +4944,19 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
             </div>
             {robotStage==="elimination" && <p className="mb-4 text-sm">Take a fresh set of robot pictures for teams in the saved alliance selection. Original inspection pictures are kept separately.</p>}
             {isDeveloper && <RobotCheckIn teams={scheduleTeams.scheduled} checkIn={eventSettings?.tm_check_in?.value} onOpen={openRobotFromList} />}
-            {robotStage==="elimination" && !eliminationTeams(teams,alliances).length ? <Empty title="Awaiting alliance selection" sub="Confirmed alliance teams will appear after the official alliances are saved or synced."/> : <RobotList followups={isDeveloper ? operationRows.filter(r=>r.kind==='inspection-followup'&&r.payload.status==='open'&&(r.session_id||null)===(leagueSessionId||null)&&(r.division_id===0||r.division_id===divisionId)) : []} requiredRobotPhotos={requiredRobotPhotos} isIQ={isIQ} teams={(robotStage==="elimination"?eliminationTeams(teams,alliances):scheduleTeams.scheduled).map(team=>inspectionTeam(team,robotStage,divisionId))} query={query} setQuery={setQuery} onOpen={openRobotFromList} />}
+            {robotStage==="elimination" && !eliminationTeams(teams,alliances).length ? <Empty title="Awaiting alliance selection" sub="Confirmed alliance teams will appear after the official alliances are saved or synced."/> : <RobotList isAIR={isAIR} followups={isDeveloper ? operationRows.filter(r=>r.kind==='inspection-followup'&&r.payload.status==='open'&&(r.session_id||null)===(leagueSessionId||null)&&(r.division_id===0||r.division_id===divisionId)) : []} requiredRobotPhotos={requiredRobotPhotos} isIQ={isIQ&&!isAIR} teams={(robotStage==="elimination"?eliminationTeams(teams,alliances):scheduleTeams.scheduled).map(team=>inspectionTeam(team,robotStage,divisionId))} query={query} setQuery={setQuery} onOpen={openRobotFromList} />}
             {robotStage==="regular" && <UnscheduledTeams teams={scheduleTeams.unscheduled} query={query} onOpen={openRobotFromList} robots />}
           </>
         ) : view === "judging" ? (
           <>
-          <ExcellenceEligibility teams={teams} skills={eventSettings?.skills_rankings?.value?.rows||[]}/>
+          {!isAIR && <ExcellenceEligibility teams={teams} skills={eventSettings?.skills_rankings?.value?.rows||[]}/>}
           <JudgingView judgeNoteSubmit={!isEmcee&&!isInspection&&!highlanderDemoLocked?<JudgeFieldNoteButton eventId={eventId} sessionId={leagueSessionId} divisionId={divisionId} meName={meName} teams={teams} defaultContext="non_match"/>:null} judgeNotes={(adminUnlocked||isJudge)?<JudgeFieldNotes contacts={eventContacts} eventName={event?.name || "Event"} sessionName={league?.sessionName(leagueSessionId) || ""} divisions={divisionCatalog} key={`${eventId}:${leagueSessionId||""}:${divisionId}`} eventId={eventId} sessionId={leagueSessionId} divisionId={divisionId}/>:null} noms={noms} viols={viols} teamName={teamNameMap} finalists={finalists} rankOrder={eventSettings?.judging_rank_order?.value || {}} canReorder={adminUnlocked} onMoveRank={moveJudgingRank} emcee={isEmcee}
             onToggleFinalist={(award, team) => (isJudge ? toggleFinalist(award, team) : requireAdmin(() => toggleFinalist(award, team)))}
             onNominate={(award) => setNominating(award || "sportsmanship")} onDeleteNom={removeNomination}
             onExport={isEmcee ? undefined : () => (isJudge ? exportNominations() : requireAdmin(exportNominations))} />
           </>
         ) : view === "rulebook" ? (
-          (eventSettings?.competition_program?.value?.program || initialEvent.competitionProgram) === "iq" ? <IQRules /> : <RuleBook rules={rules} online={online} accent={brand.accent}
+          (eventSettings?.competition_program?.value?.program || initialEvent.competitionProgram) === "air" ? <AirRules /> : (eventSettings?.competition_program?.value?.program || initialEvent.competitionProgram) === "iq" ? <IQRules /> : <RuleBook rules={rules} online={online} accent={brand.accent}
             qaUrl={officialResourcesFor(eventSettings?.rules_template?.value?.ruleset).qaUrl} />
         ) : view === "rankings" && adminUnlocked ? (
           league ? (() => {
@@ -4973,14 +4978,14 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
                   </select>
                   <span className="text-xs text-slate-500 dark:text-slate-400">Imported Tournament Manager snapshot from {league.sessionName(snapshotId)}{importedAt ? ` · ${new Date(importedAt).toLocaleString()}` : " · not imported"}</span>
                 </div>
-                <EventRankings isIQ={isIQ} teams={snapshotTeams} records={isCurrent ? teamRecords : {}} importedRecords={snapshot("qualification_records")?.records || {}} skills={snapshot("skills_rankings")?.rows || []} onImportSkills={isCurrent ? () => skillsFileRef.current?.click() : null} onImportRankings={isCurrent ? () => rankingFileRef.current?.click() : null} />
+                <EventRankings isAIR={isAIR} isIQ={isIQ} teams={snapshotTeams} records={isCurrent ? teamRecords : {}} importedRecords={snapshot("qualification_records")?.records || {}} skills={snapshot("skills_rankings")?.rows || []} onImportSkills={isCurrent ? () => skillsFileRef.current?.click() : null} onImportRankings={isCurrent ? () => rankingFileRef.current?.click() : null} />
               </>
             );
-          })() : <EventRankings isIQ={isIQ} teams={teams} records={teamRecords} importedRecords={eventSettings?.qualification_records?.value?.records || {}} skills={eventSettings?.skills_rankings?.value?.rows || []} onImportSkills={() => skillsFileRef.current?.click()} onImportRankings={() => rankingFileRef.current?.click()} />
+          })() : <EventRankings isAIR={isAIR} isIQ={isIQ} teams={teams} records={teamRecords} importedRecords={eventSettings?.qualification_records?.value?.records || {}} skills={eventSettings?.skills_rankings?.value?.rows || []} onImportSkills={() => skillsFileRef.current?.click()} onImportRankings={() => rankingFileRef.current?.click()} />
         ) : view === "awp" ? (
           isIQ ? <p>AWP is a V5 tool. IQ teamwork has no autonomous win point.</p> : <AWPHistory fieldLog={fieldLog} matches={matches} viols={viols} canSeeFieldComparison={adminUnlocked} fieldNames={fieldNames} />
         ) : view === "alliances" ? (
-          isIQ ? <IQMatches key={`iq-finals-${eventId}-${leagueSessionId || ""}`} target={`${event?.name || "Event"}${league ? " · " + league.sessionName(leagueSessionId) : ""}`} finals matches={matches} teams={teams} query={query} setQuery={setQuery} onOpen={openMatchFromList} canEdit={adminUnlocked} onImport={importIQRows} onCreateFinals={importIQRows} renderMatches={rows=><MatchList zipTiePhotos={zipTiePhotos} isIQ matches={Object.fromEntries(rows.map(row=>[row.id,row]))} teamName={teamNameMap} teamRank={teamRankMap} viols={viols.filter(v => !league || (v.sessionId || league.legacySessionId) === leagueSessionId)} fieldLog={fieldLog} query={query} setQuery={setQuery} onOpen={openMatchFromList} canAdd={false} emcee={isEmcee} fieldNames={fieldNames} />} parseCSV={parseCSV} /> : <AllianceSelection tmActivity={isDeveloper ? eventSettings?.tm_field_activity?.value : undefined} onOpenMatch={id => { setOpenMatch(id); setView("matches"); }} matches={matches} finalsBestOf={event?.finalsBestOf} onImport={() => allianceFileRef.current?.click()} canImport={adminUnlocked && !isJudge && !highlanderDemoLocked} canEditBracket={!bracketSaving && !isJudge && !isEmcee && !highlanderDemoLocked} onSetWinner={setMatchWinner} />
+          isIQ ? <IQMatches program={competitionProgram} key={`iq-finals-${eventId}-${leagueSessionId || ""}`} target={`${event?.name || "Event"}${league ? " · " + league.sessionName(leagueSessionId) : ""}`} finals matches={matches} teams={teams} query={query} setQuery={setQuery} onOpen={openMatchFromList} canEdit={adminUnlocked} onImport={importIQRows} onCreateFinals={importIQRows} renderMatches={rows=><MatchList isAIR={isAIR} zipTiePhotos={zipTiePhotos} isIQ matches={Object.fromEntries(rows.map(row=>[row.id,row]))} teamName={teamNameMap} teamRank={teamRankMap} viols={viols.filter(v => !league || (v.sessionId || league.legacySessionId) === leagueSessionId)} fieldLog={fieldLog} query={query} setQuery={setQuery} onOpen={openMatchFromList} canAdd={false} emcee={isEmcee} fieldNames={fieldNames} />} parseCSV={parseCSV} /> : <AllianceSelection tmActivity={isDeveloper ? eventSettings?.tm_field_activity?.value : undefined} onOpenMatch={id => { setOpenMatch(id); setView("matches"); }} matches={matches} finalsBestOf={event?.finalsBestOf} onImport={() => allianceFileRef.current?.click()} canImport={adminUnlocked && !isJudge && !highlanderDemoLocked} canEditBracket={!bracketSaving && !isJudge && !isEmcee && !highlanderDemoLocked} onSetWinner={setMatchWinner} />
         ) : (
           <>
             {!!event?.quals && (
@@ -6077,7 +6082,7 @@ function RulePicker({ ruleDetails, onSetRuleDetails, rules, knownRules, eventId,
 /* ============================ MATCH LIST ============================ */
 
 // Match browsing: preserve selected phase and field filters when returning from match details.
-function MatchList({ zipTiePhotos = {}, fixedTab, remembered, isIQ=false, tmTimes=[], eventTimezone='UTC', tmActivity, matches, teamName, teamRank = {}, viols, fieldLog = [], query, setQuery, onOpen, canAdd, onAddMatch, emcee, fieldNames = DEFAULT_FIELD_NAMES }) {
+function MatchList({ isAIR=false, zipTiePhotos = {}, fixedTab, remembered, isIQ=false, tmTimes=[], eventTimezone='UTC', tmActivity, matches, teamName, teamRank = {}, viols, fieldLog = [], query, setQuery, onOpen, canAdd, onAddMatch, emcee, fieldNames = DEFAULT_FIELD_NAMES }) {
   const [field, updateField] = useState(() => remembered?.current.field ?? "all");
   const setField = value => {
     if (remembered) remembered.current.field = value;
@@ -6133,7 +6138,7 @@ function MatchList({ zipTiePhotos = {}, fixedTab, remembered, isIQ=false, tmTime
   const rowLabel = (m) => (eliminationGameLabel(m, matches) || (m.phase==='qual'?`Q${m.num}`:fmtMatch({ phase: m.phase, num: m.num })) || m.label || `${m.phase} ${m.num}`);
   return (
     <>
-      {isIQ&&<p className="mb-3 text-xs text-slate-600 dark:text-slate-300">Partner colors: <span className="text-red-700 dark:text-red-300">Team 1 · Red</span> · <span className="text-blue-700 dark:text-blue-300">Team 2 · Blue</span></p>}
+      {isIQ&&!isAIR&&<p className="mb-3 text-xs text-slate-600 dark:text-slate-300">Partner colors: <span className="text-red-700 dark:text-red-300">Team 1 · Red</span> · <span className="text-blue-700 dark:text-blue-300">Team 2 · Blue</span></p>}
       {currentMatches.map(current => <button key={current.id} type="button" onClick={() => onOpen(current.id)} className="min-h-[44px] px-3 py-2 mb-3 mr-2 rounded-lg border border-emerald-500 bg-emerald-50 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200 text-sm font-semibold">Jump to current match · {current.phase === 'qual' ? `Q${current.num}` : (fmtMatch({ phase: current.phase, num: current.num }) || current.label)}</button>)}
       {!emcee && replaySet.size > 0 && (
         <div className="mb-3 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-800 p-3">
@@ -6309,7 +6314,7 @@ function AwpChecker({ onSave }) {
 const REPLAY_REASONS = ["Field fault", "Scoring or timer issue", "Match started incorrectly", "Safety interruption", "External interference", "Other"];
 
 // Match workspace: teams, scores, violations, and permitted field operations.
-function MatchDetail({ onViewTeamHistory, judgeNoteContext, configurationWarnings = {}, zipTiePhotos = {}, isIQ=false, tmTimes=[], eventTimezone='UTC', tmActivity, match, matches, teamName, teamRank = {}, teamWatch = {}, viols, onNav, onLogTeam, onOpenPhoto, onDeleteViolation, onEditViolation, canManageViolation, fieldLog = [], fieldResetChecks = [], onVerifyFieldReset, onResetFieldReset, onAddField, onRemoveField, meName, canDelete, emcee, fieldNames = DEFAULT_FIELD_NAMES }) {
+function MatchDetail({ isAIR=false, onViewTeamHistory, judgeNoteContext, configurationWarnings = {}, zipTiePhotos = {}, isIQ=false, tmTimes=[], eventTimezone='UTC', tmActivity, match, matches, teamName, teamRank = {}, teamWatch = {}, viols, onNav, onLogTeam, onOpenPhoto, onDeleteViolation, onEditViolation, canManageViolation, fieldLog = [], fieldResetChecks = [], onVerifyFieldReset, onResetFieldReset, onAddField, onRemoveField, meName, canDelete, emcee, fieldNames = DEFAULT_FIELD_NAMES }) {
   const league = useContext(LeagueUiContext);
   const [toOpen, setToOpen] = useState(false);
   const [toAlliance, setToAlliance] = useState("red");
@@ -6327,7 +6332,7 @@ function MatchDetail({ onViewTeamHistory, judgeNoteContext, configurationWarning
   const liveHighlights = tmMatchHighlights(matches || {}, tmActivity, liveNow);
   const currentMatches = Object.values(matches || {}).filter(row => liveHighlights[row.id] === 'current').sort((a, b) => a.num - b.num);
   if (!match) return <Empty title="Match not found" sub="This match isn't in the loaded schedule." />;
-  if(isIQ && (iqTeams(match).length>2 || match.blueScore!=null))return <Empty title="Import an IQ teamwork schedule" sub="This match contains opposing alliances or scores." />;
+  if(isIQ && (iqTeams(match).length>2 || match.blueScore!=null))return <Empty title="Import a teamwork schedule" sub="This match contains opposing alliances or scores." />;
   const m = match;
   const heading = eliminationGameLabel(m, matches) || (m.phase==='qual'?`Q${m.num}`:fmtMatch({ phase: m.phase, num: m.num })) || m.label || `${m.phase} ${m.num}`;
   const matchEntries = fieldLog.filter((e) => e.matchId === m.id).sort((a, b) => b.createdAt - a.createdAt);
@@ -6410,7 +6415,7 @@ function MatchDetail({ onViewTeamHistory, judgeNoteContext, configurationWarning
           return (
             <div key={n} className={`w-full bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-left ${emcee ? "cursor-default" : "hover:border-slate-300 dark:border-slate-600"}`}>
               <div className="flex flex-wrap items-center gap-2">
-                <span className={`font-mono font-bold ${isIQ?(index===0?"text-red-700 dark:text-red-300":"text-blue-700 dark:text-blue-300"):"text-slate-900 dark:text-slate-100"}`}>{n}</span>
+                <span className={`font-mono font-bold ${isIQ&&!isAIR?(index===0?"text-red-700 dark:text-red-300":"text-blue-700 dark:text-blue-300"):"text-slate-900 dark:text-slate-100"}`}>{n}</span>
                 {teamRank[n] != null && <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-200 dark:border-indigo-800 text-[11px] font-bold shrink-0">Rank {teamRank[n]}</span>}
                 {teamName[n] && <span className="text-sm text-slate-500 dark:text-slate-400 truncate">{teamName[n]}</span>}
                 <div className="ml-auto flex flex-wrap gap-2 shrink-0">
@@ -6418,7 +6423,7 @@ function MatchDetail({ onViewTeamHistory, judgeNoteContext, configurationWarning
                   {!emcee && onLogTeam && <button type="button" onClick={() => onLogTeam(n)} className="min-h-11 rounded-lg px-3 text-xs font-semibold text-[#D7212B]">+ Log</button>}
                 </div>
               </div>
-              {isIQ&&<p className={`mt-1 text-xs font-medium ${index===0?"text-red-700 dark:text-red-300":"text-blue-700 dark:text-blue-300"}`}>{iqStartingPosition(index).label}</p>}
+              {isIQ&&!isAIR&&<p className={`mt-1 text-xs font-medium ${index===0?"text-red-700 dark:text-red-300":"text-blue-700 dark:text-blue-300"}`}>{iqStartingPosition(index).label}</p>}
               {!emcee && s && s.total > 0 && (
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   <span className="text-[11px] text-slate-400">Prior:</span>
@@ -6480,13 +6485,14 @@ function MatchDetail({ onViewTeamHistory, judgeNoteContext, configurationWarning
       </div>
 
       <div className="mb-3"><ScheduledMatchTime match={m} times={tmTimes} zone={eventTimezone}/></div>
-      {!emcee && [...new Set([...(m.red || []),...(m.blue || [])])].some(number=>zipTiePhotos[number] || configurationWarnings[number]) && <aside aria-label="Robot configuration reminders" className="mb-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+      {!isAIR && !emcee && [...new Set([...(m.red || []),...(m.blue || [])])].some(number=>zipTiePhotos[number] || configurationWarnings[number]) && <aside aria-label="Robot configuration reminders" className="mb-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
         <h3 className="mb-2 font-bold">Robot configuration reminders</h3>
         <ul className="space-y-1.5">
           {[...new Set([...(m.red || []),...(m.blue || [])])].filter(number=>zipTiePhotos[number] || configurationWarnings[number]).map(number=><li key={number} aria-label={`Robot configuration reminders for ${number}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-1"><strong className="font-mono">{number}</strong><span>{[zipTiePhotos[number] && 'Starts with zip tie out / touching wall',configurationWarnings[number] && 'Multiple configurations or add-ons'].filter(Boolean).join(' • ')}</span></li>)}
         </ul>
         <p className="mt-2 text-xs">Check configurations and any reference pictures in Robots before the match.</p>
       </aside>}
+      {isAIR&&<p className="mb-3 rounded-xl border p-3 text-sm">VEX AIR Pick &amp; Drop: confirm the announced scoring system and complete pre-flight checks. Shared score and official results are imported; no V5 AWP applies.</p>}
       {/* Match readiness: one-glance operational status for the Head Ref. */}
       <details key={`readiness-${m.id}`} className="mb-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-3">
         <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold text-slate-900 dark:text-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500">Match readiness</summary>
@@ -6500,10 +6506,12 @@ function MatchDetail({ onViewTeamHistory, judgeNoteContext, configurationWarning
           </button>
 
           </>}
+          {!isAIR && <>
           <button type="button" onClick={() => { setFieldResetOpen(true); setAwpOpen(false); setReplayOpen(false); setTimeout(() => document.getElementById(`match-operations-${m.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }} className={`w-full text-left rounded-lg border px-3 py-2.5 transition hover:-translate-y-0.5 hover:shadow-sm ${fieldResetCount >= 4 ? "border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/30" : "border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/30"}`}>
             <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400"><Check size={13} /> Field reset</div>
             <div className={`mt-1 text-sm font-bold ${fieldResetCount >= 4 ? "text-emerald-700 dark:text-emerald-300" : "text-blue-700 dark:text-blue-300"}`}>{fieldResetCount >= 4 ? "Ready" : `${fieldResetCount}/4`}</div>
           </button>
+          </>}
 
 
           <button type="button" onClick={() => document.getElementById(`match-violations-${m.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" })} className={`w-full text-left rounded-lg border px-3 py-2.5 transition hover:-translate-y-0.5 hover:shadow-sm ${mv.length > 0 ? "border-red-200 bg-red-50 dark:border-red-800 dark:bg-red-950/30" : "border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900/40"}`}>
@@ -6540,8 +6548,8 @@ function MatchDetail({ onViewTeamHistory, judgeNoteContext, configurationWarning
         )}
         {!isIQ && !isElim && <button onClick={() => { setAwpOpen((v) => !v); setToOpen(false); setFaultOpen(false); }} className={`w-full mt-2 py-2 rounded-lg border text-sm font-semibold flex items-center justify-center gap-1.5 ${awpOpen ? "bg-emerald-600 text-white border-emerald-600" : "bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700"}`}><ClipboardCheck size={15} /> AWP check</button>}
         {!isIQ && !isElim && awpOpen && <AwpChecker onSave={(note) => onAddField({ kind: "awp", matchId: m.id, matchRef: heading, note })} />}
-        {<button onClick={() => setFieldResetOpen((v) => !v)} className={`w-full mt-2 py-2 rounded-lg border text-sm font-semibold flex items-center justify-center gap-1.5 ${fieldResetOpen ? "bg-blue-600 text-white border-blue-600" : fieldResetCount >= 4 ? "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700" : "bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-700"}`}><ShieldCheck size={15} /> {fieldResetCount >= 4 ? "Field Ready ✓" : `${isIQ?"Field reset":"Quadrant check"} ${fieldResetCount}/4`}</button>}
-        {fieldResetOpen && (isIQ ? <IQFieldReset checks={matchFieldResetChecks} meName={meName} matchLabel={heading} canVerify={!emcee} onClose={() => setFieldResetOpen(false)} onVerify={area => onVerifyFieldReset(m.id,heading,area)} onReset={() => onResetFieldReset(m.id)} /> : <QuadrantFieldReset checks={matchFieldResetChecks} meName={meName} matchLabel={heading} onClose={() => setFieldResetOpen(false)} onVerify={(quadrant) => onVerifyFieldReset(m.id, heading, quadrant)} onReset={() => onResetFieldReset(m.id)} />)}
+        {!isAIR&&<button onClick={() => setFieldResetOpen((v) => !v)} className={`w-full mt-2 py-2 rounded-lg border text-sm font-semibold flex items-center justify-center gap-1.5 ${fieldResetOpen ? "bg-blue-600 text-white border-blue-600" : fieldResetCount >= 4 ? "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700" : "bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-700"}`}><ShieldCheck size={15} /> {fieldResetCount >= 4 ? "Field Ready ✓" : `${isIQ?"Field reset":"Quadrant check"} ${fieldResetCount}/4`}</button>}
+        {!isAIR && fieldResetOpen && (isIQ ? <IQFieldReset checks={matchFieldResetChecks} meName={meName} matchLabel={heading} canVerify={!emcee} onClose={() => setFieldResetOpen(false)} onVerify={area => onVerifyFieldReset(m.id,heading,area)} onReset={() => onResetFieldReset(m.id)} /> : <QuadrantFieldReset checks={matchFieldResetChecks} meName={meName} matchLabel={heading} onClose={() => setFieldResetOpen(false)} onVerify={(quadrant) => onVerifyFieldReset(m.id, heading, quadrant)} onReset={() => onResetFieldReset(m.id)} />)}
         {isElim && toOpen && (
           <div className="mt-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-3 space-y-2">
             <div className="flex gap-2">
@@ -7198,7 +7206,7 @@ function LeagueEarlierRobotPhotos({ team, league, onOpenPhoto }) {
 }
 
 // Robot reference: manage required angles, extra photos, and inspection follow-ups.
-function RobotDetail({ elimination = false, eventId, sessionId, onReferenceSaved, meName, canEditAttendance = false, requiredRobotPhotos, isIQ = false, team, onAddPhoto, onRemovePhoto, onRemovePendingPhoto, onOpenPhoto, canTakePhotos = true, canDeletePhotos = true }) {
+function RobotDetail({ isAIR=false, elimination = false, eventId, sessionId, onReferenceSaved, meName, canEditAttendance = false, requiredRobotPhotos, isIQ = false, team, onAddPhoto, onRemovePhoto, onRemovePendingPhoto, onOpenPhoto, canTakePhotos = true, canDeletePhotos = true }) {
   const league = useContext(LeagueUiContext);
   const [busy, setBusy] = useState(false);
   const [captureAngle, setCaptureAngle] = useState("");
@@ -7260,7 +7268,7 @@ function RobotDetail({ elimination = false, eventId, sessionId, onReferenceSaved
   };
   return (
     <>
-      {isIQ && <IQInspectionChecklist key={team.number} />}
+      {isIQ && !isAIR && <IQInspectionChecklist key={team.number} />}
       {sampleSources.length>0 && <aside className="mb-4 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-950 dark:border-indigo-700 dark:bg-indigo-950 dark:text-indigo-100">Sample reference pictures from real VEX U teams; these are not this fictional team's robot or completed inspection views. Photo sources: {sampleSources.map(photo=><a key={photo.credit} href={photo.source} target="_blank" rel="noreferrer" className="ml-1 underline">{photo.credit}</a>)}</aside>}
 
       <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 mb-4">
@@ -7273,7 +7281,7 @@ function RobotDetail({ elimination = false, eventId, sessionId, onReferenceSaved
         <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{requiredCount ? "Required views are configured by the event Admin. Photo completion does not certify inspection." : "All views are optional for this event."}</p>
         {canTakePhotos && <button type="button" onClick={beginSequence} disabled={busy} className="mt-3 w-full rounded-lg bg-[#D7212B] px-3 py-3 text-base font-bold text-white disabled:bg-slate-400"><Camera size={18} className="inline mr-1.5"/>Take pictures in order</button>}
       </div>
-      {!elimination && <RobotReferenceOptions onSaved={onReferenceSaved} eventId={eventId} sessionId={sessionId} team={team.number} meName={meName} canEdit={canEditAttendance}/>}
+      {!elimination && !isAIR && <RobotReferenceOptions onSaved={onReferenceSaved} eventId={eventId} sessionId={sessionId} team={team.number} meName={meName} canEdit={canEditAttendance}/>}
       {league&&<LeagueRobotAttendance key={`${league.session.id}:${team.number}`} eventId={league.eventId} sessionId={league.session.id} sessionName={league.session.name} team={team.number} meName={meName} canEdit={canEditAttendance}/>}
       {canTakePhotos && <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; add(file); }} />}
       {canTakePhotos && sequenceIndex >= 0 && createPortal(
@@ -7577,7 +7585,7 @@ function ActivityFeed({ viols, onOpenPhoto, onDeleteViolation, onEditViolation, 
 }
 
 /* ============================ RANKINGS (admin) ============================ */
-function EventRankings({ isIQ = false, teams, records, importedRecords, skills, onImportSkills, onImportRankings }) {
+function EventRankings({ isAIR=false, isIQ = false, teams, records, importedRecords, skills, onImportSkills, onImportRankings }) {
   const [section, setSection] = useState("qualification");
   const names = new Map(teams.map((team) => [team.number, team.name]));
   const qualifications = teams.filter((team) => Number(team.rank) > 0).sort((a, b) => Number(a.rank) - Number(b.rank) || a.number.localeCompare(b.number, undefined, { numeric: true }));
@@ -7593,7 +7601,7 @@ function EventRankings({ isIQ = false, teams, records, importedRecords, skills, 
       {section === "qualification" && onImportRankings && <button onClick={onImportRankings} className="ml-auto min-h-[44px] px-4 py-2 rounded-lg bg-[#D7212B] text-white text-sm font-semibold">Import qualification rankings</button>}
       {section === "skills" && onImportSkills && <button onClick={onImportSkills} className="ml-auto px-4 py-2 rounded-lg bg-[#D7212B] text-white text-sm font-semibold">Import skills rankings</button>}
     </div>
-    {isIQ && <p className="text-sm">Qualification ranks and averages are imported from TM, including excluded scores and tiebreakers. Skills use the best Driving + Autonomous Coding results; TM resolves all skills tiebreakers and the three-run allowance per category. Ref OS does not calculate official rankings from match scores.</p>}
+    {isIQ && !isAIR && <p className="text-sm">Qualification ranks and averages are imported from TM, including excluded scores and tiebreakers. Skills use the best Driving + Autonomous Coding results; TM resolves all skills tiebreakers and the three-run allowance per category. Ref OS does not calculate official rankings from match scores.</p>}
     {!active.length ? <Empty title={section === "skills" ? "No Skills Challenge scores yet" : "No qualification rankings yet"} sub="Import the Tournament Manager standings in the Sync Center." /> :
       <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
         <table className="w-full text-sm text-left"><thead className="bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-200"><tr><th className="px-3 py-3">Rank</th><th className="px-3 py-3">Team</th><th className="px-3 py-3">Name</th>{section === "qualification" && (isIQ ? <><th className="px-3 py-3 text-right">Average score</th><th className="px-3 py-3 text-right">Played</th></> : <th className="px-3 py-3 text-right whitespace-nowrap" title="Wins, losses, ties">W L T</th>)}{showPoints && <><th className="px-3 py-3 text-right" title="Win points">WP</th><th className="px-3 py-3 text-right" title="Autonomous points">AP</th><th className="px-3 py-3 text-right" title="Strength of schedule points">SP</th></>}{section === "skills" && <><th className="px-3 py-3 text-right">Driver</th><th className="px-3 py-3 text-right">{isIQ ? "Autonomous Coding" : "Autonomous"}</th><th className="px-3 py-3 text-right">Total</th></>}</tr></thead>

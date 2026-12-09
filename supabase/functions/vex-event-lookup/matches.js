@@ -29,7 +29,7 @@ export async function fetchVexStandings(code, division, token, fetcher=fetch, ki
   }
   const warnings=[];
   const scores=kind==='scores'?mapVexScores(rows,true,program):[];
-  const notScored=kind==='scores'?rows.filter(row=>program==='iq'?!mapVexScores([row],true,'iq').length:!vexMatchIsScored(row)).length:0;
+  const notScored=kind==='scores'?rows.filter(row=>['iq','air'].includes(program)?!mapVexScores([row],true,program).length:!vexMatchIsScored(row)).length:0;
   return {code,program,divisions,kind,warnings,teams,upstreamRows:rows.length,rankings:kind==='rankings'?mapVexRankings(rows,program):[],skills:kind==='skills'?mapVexSkills(rows,program):[],scores,matches:kind==='scores'?mapVexScores(rows,false,program):[],scoreSummary:kind==='scores'?{received:rows.length,notScored,unsupported:rows.length-notScored-scores.length}:undefined,scoreDiagnostics:kind==='scores'?describeVexScores(rows,scores):undefined,checkedAt:new Date().toISOString()};
  }finally{clearTimeout(timer);}
 }
@@ -38,7 +38,7 @@ export function mapVexRankings(rows,program='v5') {
  const seen=new Set();return rows.map(row=>{
  const number=String(row.team?.name||'').trim().toUpperCase();
  if(!/^[A-Z0-9-]+$/.test(number)||!Number.isInteger(row.rank)||row.rank<1||seen.has(number))throw new Error('VEX returned incomplete or duplicate rankings.');seen.add(number);
- return {number,rank:row.rank,...(program==='iq'?{avgPoints:[row.average_points,row.average_score,row.averagePoints,row.avgPoints].find(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0)??null,played:[row.matches_played,row.matchesPlayed,row.played].find(v=>Number.isSafeInteger(v)&&v>=0)??null}:{}),w:row.wins??null,l:row.losses??null,t:row.ties??null,wp:row.wp??null,ap:row.ap??null,sp:row.sp??null};
+ return {number,rank:row.rank,...(['iq','air'].includes(program)?{avgPoints:[row.average_points,row.average_score,row.averagePoints,row.avgPoints].find(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0)??null,played:[row.matches_played,row.matchesPlayed,row.played].find(v=>Number.isSafeInteger(v)&&v>=0)??null}:{}),w:row.wins??null,l:row.losses??null,t:row.ties??null,wp:row.wp??null,ap:row.ap??null,sp:row.sp??null};
  });
 }
 export function mapVexSkills(rows,program='v5') {
@@ -46,9 +46,9 @@ export function mapVexSkills(rows,program='v5') {
  if(!['driver','programming'].includes(row.type))throw new Error('VEX Skills format is not supported for this event.');
  const number=String(row.team?.name||'').trim().toUpperCase();
  if(!/^[A-Z0-9-]+$/.test(number)||!Number.isFinite(row.score)||row.score<0)throw new Error('VEX returned incomplete Skills scores.');
- const previous=teams.get(number)||{number,driver:null,programming:null,rank:null};if(program==='iq'&&Number.isSafeInteger(row.rank)&&row.rank>0){const ranks=publishedRanks.get(number)||new Set();ranks.add(row.rank);publishedRanks.set(number,ranks);previous.rank=ranks.size===1?row.rank:null;}previous[row.type]=Math.max(previous[row.type]??0,row.score);teams.set(number,previous);
+ const previous=teams.get(number)||{number,driver:null,programming:null,rank:null};if(['iq','air'].includes(program)&&Number.isSafeInteger(row.rank)&&row.rank>0){const ranks=publishedRanks.get(number)||new Set();ranks.add(row.rank);publishedRanks.set(number,ranks);previous.rank=ranks.size===1?row.rank:null;}previous[row.type]=Math.max(previous[row.type]??0,row.score);teams.set(number,previous);
  }
- return [...teams.values()].map(row=>({...row,total:(row.driver??0)+(row.programming??0)})).sort((a,b)=>(program==='iq'&&a.rank&&b.rank?a.rank-b.rank:0)||b.total-a.total||a.number.localeCompare(b.number,'en',{numeric:true}));
+ return [...teams.values()].map(row=>({...row,total:(row.driver??0)+(row.programming??0)})).sort((a,b)=>(['iq','air'].includes(program)&&a.rank&&b.rank?a.rank-b.rank:0)||b.total-a.total||a.number.localeCompare(b.number,'en',{numeric:true}));
 }
 
 
@@ -81,7 +81,7 @@ export function mapVexScores(rows, scoredOnly=true, program='v5'){
  for(const row of rows){
   const field = [row.field_name, row.field?.name, row.field].find(value => typeof value === 'string' && value.trim() || Number.isSafeInteger(value) && value > 0);
   const fieldData = field == null ? {} : {field:String(field).trim()};
-  if(program==='iq'){
+  if(['iq','air'].includes(program)){
    const phase={1:'practice',2:'qual',5:'final',15:'final'}[row.round];
    const alliances=row.alliances;
    if(!phase||!Number.isSafeInteger(row.matchnum)||row.matchnum<1||!Array.isArray(alliances)||![1,2].includes(alliances.length))continue;
@@ -94,7 +94,7 @@ export function mapVexScores(rows, scoredOnly=true, program='v5'){
    if(scoredOnly&&(!valid||!complete))continue;
    if(row.matchnum>=1000000||row.instance!=null&&(!Number.isSafeInteger(row.instance)||row.instance<0||row.instance>1000))continue;
    const num=(Math.max(1,row.instance??1)-1)*1000000+row.matchnum;
-   result.push({program:'iq',phase,num,red:partners,blue:[],...fieldData,...(scoredOnly?{redScore:scores[0],blueScore:null,winner:null}:{})});
+   result.push({program,phase,num,red:partners,blue:[],...fieldData,...(scoredOnly?{redScore:scores[0],blueScore:null,winner:null}:{})});
    continue;
   }
   if(scoredOnly&&!vexMatchIsScored(row))continue;

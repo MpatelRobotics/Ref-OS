@@ -23,7 +23,7 @@ test('shared detail adapts IQ partners and score while removing scoring aid and 
  await expect(page.getByText('Shared score: 42',{exact:true})).toBeVisible();
  for(const text of ['Level Up scoring aid','Referee quick checks','Red alliance','Blue alliance'])await expect(page.getByText(text,{exact:true})).toHaveCount(0);
  for(const text of ['AWP check','Timeout','Save shared score'])await expect(page.getByRole('button',{name:text,exact:true})).toHaveCount(0);
- await page.getByRole('button',{name:/7.*Seven/}).click();expect(await page.evaluate(()=>window.logs)).toEqual(['7']);
+ await page.getByRole('button',{name:'+ Log',exact:true}).first().click();expect(await page.evaluate(()=>window.logs)).toEqual(['7']);
  await page.getByRole('button',{name:'Next',exact:false}).click();expect(await page.evaluate(()=>window.nav)).toEqual(['2']);
  await page.getByRole('button',{name:'Field fault',exact:true}).click();await page.getByPlaceholder('What happened? (optional)').fill('Sample field fault');
  await page.getByRole('button',{name:'Log field fault',exact:true}).click();expect(await page.evaluate(()=>window.logs.at(-1).kind)).toBe('field_fault');

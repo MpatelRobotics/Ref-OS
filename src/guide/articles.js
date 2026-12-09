@@ -373,6 +373,11 @@ add('paired-events', 'Event Setup', 'Pair two events for shared referee login', 
  'Each event can have one paired partner. Referees and inspectors receive the appropriate field access in the other event.',
  'Pairing does not share admin or private judging permissions. Event setup must be complete and both events must be active.', [], 'paired shared login hs ms inspection event toggle');
 
+add('air-events', 'Programs', 'VEX AIR events and Pick & Drop rules', ALL,
+ 'Use the AIR program for drone teamwork and Skills.', 'When setting up or working at a VEX AIR event.',
+ ['Choose VEX AIR when creating or editing an event. AIR event codes use the AIR program identifier.', 'Open Rules for the offline Pick & Drop v1.2 quick reference, official manual and official Q&A. Summaries do not replace the full rules.', 'Review two-team partnerships and one shared score in Matches. Import confirmed schedules, results and averages from supported files or TM data.', 'AIR finals partners come from official alliance selection. Import the confirmed finals schedule; the IQ adjacent-rank pairing and stop-time tiebreak controls are not used.', 'Use Drones for team reference pictures. The IQ inspection checklist, V5 AWP and V5 field-reset tools are not AIR checks.'],
+ 'AIR partnerships, shared scores and drone reference pictures appear in the event workspace.', 'Ref-OS records observations and imports results. The official event controller remains responsible for round scoring systems, standings and finals tie decisions.', [], 'AIR drones pick drop rules finals teamwork');
+
 export const GUIDE_ARTICLES = articles;
 export function visibleArticles(role) {
   return articles.filter((a) => a.roles.includes(role));

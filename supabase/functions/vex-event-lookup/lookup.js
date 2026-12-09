@@ -54,7 +54,7 @@ export async function lookupEvent(code, token, fetcher = fetch, expectedProgram)
 const normalized = value => String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z]/g,'');
 export async function searchEvents(filters, token, fetcher = fetch) {
   const programFilter=String(filters.program||'all'),typeFilter=String(filters.eventType||'all');
-  if(!['all','V5RC','VIQRC','VURC'].includes(programFilter)||!['all','tournament','league','signature'].includes(typeFilter))throw new Error('Choose a supported program and event type.');
+  if(!['all','V5RC','VIQRC','VURC','AIR'].includes(programFilter)||!['all','tournament','league','signature'].includes(typeFilter))throw new Error('Choose a supported program and event type.');
   const country = String(filters.country || '').toUpperCase();
   const state = String(filters.state || '').trim();
   const page = Number(filters.page || 1);
@@ -91,8 +91,9 @@ export async function searchEvents(filters, token, fetcher = fetch) {
         if(typeName(event.event_type) && !eventType(event.event_type) && !/signature/i.test(typeName(event.event_type)))continue;
         if(!text(event.name)||!text(event.sku))continue;
         const programValue=[text(event.program?.name),text(event.sku)].join(' ').toUpperCase();
-        const program=/VIQ|IQRC|IQC|VEX IQ/.test(programValue)?'VIQRC':/VURC|VEX U|VEXU|(?:RE|VE)-U(?:-|RC)/.test(programValue)?'VURC':/V5|VRC/.test(programValue)?'V5RC':'';
+        const program=/VEX AIR|(?:RE|VE)-AIR-/.test(programValue)?'AIR':/VIQ|IQRC|IQC|VEX IQ/.test(programValue)?'VIQRC':/VURC|VEX U|VEXU|(?:RE|VE)-U(?:-|RC)/.test(programValue)?'VURC':/V5|VRC/.test(programValue)?'V5RC':'';
         const category=/signature/i.test([typeName(event.level),typeName(event.event_type),event.name].join(' '))?'signature':eventType(event.event_type);
+        if(programFilter==='AIR'&&eventCodeProgram(event.sku)!=='air')continue;
         if(programFilter==='VURC'&&eventCodeProgram(event.sku)!=='vexu')continue;
         if(programFilter!=='all'&&program!==programFilter||typeFilter!=='all'&&category!==typeFilter)continue;
         events.push({code:text(event.sku),name:text(event.name),start:text(event.start),city:text(event.location?.city),program,eventType:eventType(event.event_type),eventCategory:category});

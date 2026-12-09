@@ -21,7 +21,7 @@ export function iqFinalPairs(teams,count) {
   // Lowest seed plays first. Each partnership plays once; no elimination bracket.
   return Array.from({length:n},(_,i)=>{const seed=n-i;return {phase:'final',num:i+1,red:[ranked[(seed-1)*2].number,ranked[(seed-1)*2+1].number],blue:[],label:`Finals seed ${seed}`};});
 }
-export function parseIQMatches(text, filename, parseCSV) {
+export function parseIQMatches(text, filename, parseCSV, program='iq') {
   const trimmed=text.trim();let raw;
   if(/\.json$/i.test(filename)||/^[{[]/.test(trimmed)){const data=JSON.parse(trimmed);raw=Array.isArray(data)?data:data.matches||data.items;if(!Array.isArray(raw))throw new Error('Expected a matches array.');}
   else {const table=parseCSV(text);const headers=(table.shift()||[]).map(x=>String(x).toLowerCase().replace(/[^a-z0-9]/g,''));raw=table.filter(r=>r.some(x=>String(x).trim())).map(r=>Object.fromEntries(headers.map((h,i)=>[h,r[i]])));}
@@ -34,7 +34,7 @@ export function parseIQMatches(text, filename, parseCSV) {
     const originalNum=Number(match.match(/\d+/)?.[0]);const num=tmMatchIdentity({round:({qual:'QUAL',practice:'PRACTICE',final:'FINAL'})[phase],match:originalNum,instance:m.instance==null||m.instance===''?1:Number(m.instance)})?.num;if(!Number.isInteger(num)||num<1)throw new Error(`Row ${i+1}: invalid match number.`);
     const teamSlots=Array.isArray(m.teams)?m.teams:Array.isArray(m.red)?[...m.red,...(m.blue||[])]:Object.entries(m).filter(([k])=>/^(?:team|red|blue)(?:team)?[123]$/.test(k)).map(([,v])=>v);
     const members=teamSlots.map(v=>String(v?.number??v??'').trim().toUpperCase()).filter(Boolean);
-    if(!members.length||members.length>2||new Set(members).size!==members.length||members.some(t=>!/^\d{1,6}(?:[A-Z]{1,3})?$/.test(t)))throw new Error(`Row ${i+1}: IQ matches require one or two distinct team numbers (for example 7 or 123A), not opposing alliances.`);
+    if(!members.length||members.length>2||new Set(members).size!==members.length||members.some(t=>!(program==='air'?/^[A-Z0-9-]{1,30}$/:/^\d{1,6}(?:[A-Z]{1,3})?$/).test(t)))throw new Error(`Row ${i+1}: IQ matches require one or two distinct team numbers (for example 7 or 123A), not opposing alliances.`);
     const key=phase+':'+num;if(keys.has(key))throw new Error(`Duplicate match ${key}. Give tiebreaker matches their own number.`);keys.add(key);
     const rawScore=m.score??m.teamworkscore??m.alliancescore??m.redscore;
     const state=String(m.scored??m.state??m.status??'').toLowerCase();
