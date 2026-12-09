@@ -2205,7 +2205,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
   const readViewMode = () => {try{const saved=localStorage.getItem(viewModePreferenceKey);return ['simple','advanced'].includes(saved)?saved:defaultViewMode;}catch{return defaultViewMode;}};
   const [viewMode,setViewMode] = useState(readViewMode);
   useEffect(()=>{setViewMode(readViewMode());},[viewModePreferenceKey,defaultViewMode]);
-  const simpleViewKeys = ['matches','teams','robots','rulebook','judging'];
+  const simpleViewKeys = ['matches','teams','robots','rulebook','judging','lost-found'];
   const visibleViewItems = items => viewMode==='simple' ? items.filter(item=>simpleViewKeys.includes(item.k)) : items;
   const changeViewMode = mode => {
     setViewMode(mode);

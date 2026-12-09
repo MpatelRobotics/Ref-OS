@@ -26,13 +26,14 @@ test('simple mode limits desktop and mobile sections, moves out of advanced page
  await page.getByRole('radio',{name:'Simple',exact:true}).check();
  await expect(page.getByRole('radio',{name:'Simple',exact:true})).toBeChecked();
  await page.getByRole('button',{name:'Settings',exact:true}).click();
- for(const name of ['Alliances','Rankings','Lost & Found'])await expect(nav.getByRole('button',{name,exact:true,includeHidden:true})).toHaveCount(0);
- for(const name of ['Matches','Teams','Robots','Nominations'])await expect(nav.getByRole('button',{name,exact:true,includeHidden:true})).toHaveCount(1);
+ for(const name of ['Alliances','Rankings'])await expect(nav.getByRole('button',{name,exact:true,includeHidden:true})).toHaveCount(0);
+ for(const name of ['Matches','Teams','Robots','Nominations','Lost & Found'])await expect(nav.getByRole('button',{name,exact:true,includeHidden:true})).toHaveCount(1);
  await expect(nav.locator('button[aria-label="Matches"]')).toHaveAttribute('aria-current','page');
  expect(await page.evaluate(()=>localStorage.getItem('refosViewMode:admin'))).toBe('simple');
  if(info.project.name==='mobile-webkit'){
   await page.getByRole('button',{name:'More',exact:true}).click();
   await expect(page.getByRole('button',{name:'Alliances',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Lost & Found',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Nominations',exact:true}).click();
  }
  await page.getByRole('button',{name:'Settings',exact:true}).click();await page.getByRole('radio',{name:'Advanced',exact:true}).check();
