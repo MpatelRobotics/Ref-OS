@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['android/venue/**', 'android/settings.gradle', 'src/**', 'venue-server/validate.mjs', 'scripts/prepare-venue-android.mjs', '.github/workflows/venue-android-release.yml']
+    paths: ['scripts/publish-public-download.mjs', 'public-downloads.json', 'android/venue/**', 'android/settings.gradle', 'src/**', 'venue-server/validate.mjs', 'scripts/prepare-venue-android.mjs', '.github/workflows/venue-android-release.yml']
 permissions:
   contents: write
 concurrency:
@@ -62,3 +62,9 @@ jobs:
           cp android/venue/build/outputs/apk/release/venue-release.apk Ref-OS-Venue-Server.apk
           gh release view venue-server-android || gh release create venue-server-android --title 'Ref OS Venue Server for Android' --notes 'Install on one Android host and tap Start Server. Keep it powered on and connected to venue Wi-Fi.'
           gh release upload venue-server-android Ref-OS-Venue-Server.apk --clobber
+
+      - name: Publish public download outside GitHub
+        env:
+          SUPABASE_DOWNLOADS_URL: https://gcibsphjcllspzesqqsw.supabase.co
+          SUPABASE_DOWNLOADS_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_DOWNLOADS_SERVICE_ROLE_KEY }}
+        run: node scripts/publish-public-download.mjs venue-android Ref-OS-Venue-Server.apk

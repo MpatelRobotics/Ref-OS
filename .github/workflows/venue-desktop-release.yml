@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['venue-desktop/**', 'venue-server/**', 'src/**', 'public/**', 'scripts/build-venue-desktop.mjs', 'package.json', 'package-lock.json', '.github/workflows/venue-desktop-release.yml']
+    paths: ['scripts/publish-public-download.mjs', 'public-downloads.json', 'venue-desktop/**', 'venue-server/**', 'src/**', 'public/**', 'scripts/build-venue-desktop.mjs', 'package.json', 'package-lock.json', '.github/workflows/venue-desktop-release.yml']
 permissions:
   contents: write
 concurrency:
@@ -39,3 +39,9 @@ jobs:
           gh release view venue-server *> $null
           if ($LASTEXITCODE -ne 0) { gh release create venue-server --title 'Ref OS Venue Server for Windows' --notes 'Open the app and click Start Server. No separate Node.js installation required.' }
           gh release upload venue-server venue-desktop/release/Ref-OS-Venue-Server.exe --clobber
+
+      - name: Publish public download outside GitHub
+        env:
+          SUPABASE_DOWNLOADS_URL: https://gcibsphjcllspzesqqsw.supabase.co
+          SUPABASE_DOWNLOADS_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_DOWNLOADS_SERVICE_ROLE_KEY }}
+        run: node scripts/publish-public-download.mjs venue-windows venue-desktop/release/Ref-OS-Venue-Server.exe

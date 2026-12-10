@@ -18,23 +18,11 @@ git commit -m "Add downloadable Android TM connector"
 git push
 ```
 
-Once the release exists, set this public website environment variable and redeploy Ref OS:
+The same workflow publishes the verified APK and checksum to the public downloads bucket. The website uses this stable URL, which works even when the GitHub repository is private:
 
-```
-VITE_TM_ANDROID_DOWNLOAD_URL=https://github.com/MpatelRobotics/Ref-OS/releases/download/tm-connect-android/Ref-OS-TM-Connect.apk
-```
+https://www.ref-os.fyi/downloads/tm-connect/android/Ref-OS-TM-Connect.apk
 
-Android browsers will then see **Download Ref OS TM Connect for Android** in TM setup. Before this URL is configured, the app displays that the download is being prepared.
-
-## Event staff
-
-1. Download the APK on an Android device (Android 7 or later).
-2. Open the downloaded file and, if prompted, allow that browser to install this app.
-3. Connect to Wi-Fi that can reach both TM and the internet.
-4. Open **Ref OS TM Connect**, sign in, select the event and division, then open Tournament Manager API.
-5. Enter the TM server IP and event API key, review the data, and start syncing.
-
-Keep the app open and the device awake while syncing. Switching apps or locking the device can pause live updates. This release does not add an Android foreground service. Developer TM credentials stay in Supabase; the event API key stays in app memory.
+No website environment-variable override is needed. Android browsers show **Download Ref OS TM Connect for Android** in TM setup. Install the APK and allow installation from the browser when Android prompts. Never put the publishing credential in a `VITE_` variable.
 
 ## Verification status
 

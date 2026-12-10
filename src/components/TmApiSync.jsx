@@ -1,3 +1,4 @@
+import {ANDROID_CONNECT_DOWNLOAD} from '../publicDownloads.js';
 import {readTmConnection,saveTmConnection,forgetTmConnection} from '../tmSavedConnection.js';
 import { isTmExtension, extensionTmRequest } from '../tmExtension.js';
 import TmMultiServerSync from './TmMultiServerSync.jsx';
@@ -10,7 +11,7 @@ export default function TmApiSync({ open, onClose, target, eventId = '', onFetch
   const [extension,setExtension]=useState(isTmExtension);
   useEffect(()=>{const update=()=>setExtension(isTmExtension());window.addEventListener('refos-tm-extension-ready',update);update();return()=>window.removeEventListener('refos-tm-extension-ready',update);},[]);
   const androidBrowser = /Android/i.test(navigator.userAgent);
-  const androidDownload = import.meta.env.VITE_TM_ANDROID_DOWNLOAD_URL || 'https://github.com/MpatelRobotics/Ref-OS/releases/download/tm-connect-android/Ref-OS-TM-Connect.apk';
+  const androidDownload = ANDROID_CONNECT_DOWNLOAD;
   const desktop = Boolean(window.refosTmDesktop), mobile = Boolean(window.Capacitor?.isNativePlatform?.());
   const connectionScope=eventId || expectedCode;
   const [saved,setSaved]=useState(()=>Boolean(readTmConnection(connectionScope)));

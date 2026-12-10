@@ -5,6 +5,8 @@ on:
   push:
     branches: [main]
     paths:
+      - 'scripts/publish-public-download.mjs'
+      - 'public-downloads.json'
       - 'desktop/**'
       - 'venue-desktop/**'
       - 'venue-server/**'
@@ -75,3 +77,9 @@ jobs:
           }
           gh release upload tm-connect desktop/release/Ref-OS-TM-Connect.exe desktop/release/SHA256SUMS.txt --clobber
           if ($LASTEXITCODE -ne 0) { throw 'Could not upload the desktop download.' }
+
+      - name: Publish public download outside GitHub
+        env:
+          SUPABASE_DOWNLOADS_URL: https://gcibsphjcllspzesqqsw.supabase.co
+          SUPABASE_DOWNLOADS_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_DOWNLOADS_SERVICE_ROLE_KEY }}
+        run: node scripts/publish-public-download.mjs connect-windows desktop/release/Ref-OS-TM-Connect.exe

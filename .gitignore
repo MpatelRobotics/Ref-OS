@@ -45,3 +45,6 @@ android/play-artifacts/
 # Standalone Judging Portal build output
 judging-desktop/build/
 judging-desktop/release/
+
+# Temporary copies used to migrate public installers
+.download-migration/

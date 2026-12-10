@@ -1,0 +1,18 @@
+{
+  "connect-android": {
+    "path": "tm-connect/android/Ref-OS-TM-Connect.apk",
+    "type": "application/vnd.android.package-archive"
+  },
+  "connect-windows": {
+    "path": "tm-connect/windows/Ref-OS-TM-Connect.exe",
+    "type": "application/octet-stream"
+  },
+  "venue-android": {
+    "path": "venue-server/android/Ref-OS-Venue-Server.apk",
+    "type": "application/vnd.android.package-archive"
+  },
+  "venue-windows": {
+    "path": "venue-server/windows/Ref-OS-Venue-Server.exe",
+    "type": "application/octet-stream"
+  }
+}

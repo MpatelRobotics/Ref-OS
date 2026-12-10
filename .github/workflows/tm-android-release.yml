@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
     paths:
+      - 'scripts/publish-public-download.mjs'
+      - 'public-downloads.json'
       - 'src/**'
       - 'public/**'
       - 'desktop/**'
@@ -100,3 +102,9 @@ jobs:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/ref-os-android.p12
         if: always()
         run: python3 -c "import os,pathlib; pathlib.Path(os.environ['ANDROID_KEYSTORE_PATH']).unlink(missing_ok=True)"
+
+      - name: Publish public download outside GitHub
+        env:
+          SUPABASE_DOWNLOADS_URL: https://gcibsphjcllspzesqqsw.supabase.co
+          SUPABASE_DOWNLOADS_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_DOWNLOADS_SERVICE_ROLE_KEY }}
+        run: node scripts/publish-public-download.mjs connect-android Ref-OS-TM-Connect.apk
