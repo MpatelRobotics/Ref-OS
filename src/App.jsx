@@ -6017,7 +6017,7 @@ function RulePicker({ ruleNotes={}, onSetRuleNote, entryFields, entryFooter, ent
     const next = [code, ...recentCodes.filter((c) => c !== code)].slice(0, 8);
     setRecentCodes(next); localStorage.setItem(`refosRecentRules:${eventId}`, JSON.stringify(next));
   };
-  const chooseRule = (r) => { rememberRule(r.code); onPickRule(r.code, r.desc); if(entryFields) setBrowsing(false); };
+  const chooseRule = (r) => { rememberRule(r.code); onPickRule(r.code, r.desc); };
   const filtered = query ? all.filter((r) => r.code.toUpperCase().includes(uq) || (r.desc || "").toUpperCase().includes(uq)) : all;
   const groups = [];
   if (!query) {
@@ -6062,7 +6062,7 @@ function RulePicker({ ruleNotes={}, onSetRuleNote, entryFields, entryFooter, ent
         </div>}
         {(!entryFields || browsing) && <>
         {showCustom && (
-          <button onClick={() => {onPickCustom(uq.replace(/[<>]/g, ""));if(entryFields)setBrowsing(false);}} className="w-full text-left px-4 py-3 border-b border-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700 dark:bg-slate-900">
+          <button onClick={() => {onPickCustom(uq.replace(/[<>]/g, ""));}} className="w-full text-left px-4 py-3 border-b border-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700 dark:bg-slate-900">
             <span className="font-mono font-bold text-slate-900 dark:text-slate-100">Use {fmtRule(uq)}</span>
             <span className="text-sm text-slate-500 dark:text-slate-400 ml-2">custom — not in the rulebook</span>
           </button>
@@ -6091,7 +6091,7 @@ function RulePicker({ ruleNotes={}, onSetRuleNote, entryFields, entryFooter, ent
         ))}
         </>}
       </div>
-      {entryFooter ? <div className="shrink-0 flex border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{entryFooter}</div> : <div className="shrink-0 border-t border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:hidden">
+      {entryFooter ? <div className="shrink-0 flex border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{browsing ? <div className="flex w-full gap-2"><button type="button" disabled={!selectedCodes.length} onClick={()=>setBrowsing(false)} className="flex-1 rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-3 font-bold text-slate-900 dark:text-slate-100 disabled:opacity-40">Continue{selectedCodes.length ? ` (${selectedCodes.length})` : ""}</button>{entryFooter}</div> : entryFooter}</div> : <div className="shrink-0 border-t border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:hidden">
         <button type="button" onClick={onClose} className="w-full rounded-lg bg-slate-900 px-4 py-3 text-white dark:bg-slate-100 dark:text-slate-900 font-bold">Done{selectedCodes.length ? ` (${selectedCodes.length})` : ""}</button>
       </div>}
     </div>, document.body
