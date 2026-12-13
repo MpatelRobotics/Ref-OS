@@ -17,7 +17,7 @@ test('save rule details, notes and photos directly without Done, retaining draft
  await page.getByPlaceholder(/What happened, where/).fill('Observed from the blue side');
  await page.getByLabel('Violation photos',{exact:true}).setInputFiles({name:'robot.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/6l8AAAAASUVORK5CYII=','base64')});
  await expect(page.getByAltText('robot',{exact:true})).toHaveCount(1);
- 
+
  await page.getByPlaceholder('Search code or description').fill('SG10');
  await page.getByRole('button',{name:'SG10 Neutral goals',exact:true}).click();
  await expect(page.getByPlaceholder(/What happened, where/)).toHaveValue('Observed from the blue side');
