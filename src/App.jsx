@@ -1,3 +1,4 @@
+import SkillsQueue from './components/SkillsQueue.jsx';
 import AirRules from './components/AirRules.jsx';
 import {AIR_RULES} from './airRules.js';
 import {resetViewport} from './resetViewport.js';
@@ -2227,7 +2228,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
   const readViewMode = () => {try{const saved=localStorage.getItem(viewModePreferenceKey);return ['simple','advanced'].includes(saved)?saved:defaultViewMode;}catch{return defaultViewMode;}};
   const [viewMode,setViewMode] = useState(readViewMode);
   useEffect(()=>{setViewMode(readViewMode());},[viewModePreferenceKey,defaultViewMode]);
-  const simpleViewKeys = ['matches','teams','robots','rulebook','judging','lost-found'];
+  const simpleViewKeys = ['matches','teams','robots','rulebook','judging','lost-found','skills-queue'];
   const visibleViewItems = items => viewMode==='simple' ? items.filter(item=>simpleViewKeys.includes(item.k)) : items;
   const changeViewMode = mode => {
     setViewMode(mode);
@@ -2870,7 +2871,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
     return () => { clearInterval(iv); leave(); };
   }, [eventId, isInspection, meName, myRole, deviceId]);
 
-  const activityScreen = showCommandCenter ? 'Command Center' : showEventSettings ? 'Event Setup & Settings' : showFeatures || showUserGuide ? 'Features & Guide' : showFeedback || showFeedbackViewer ? 'Feedback' : showOnline ? 'Volunteer status' : ({matches:'Matches',teams:'Teams',rulebook:'Rules',robots:'Robots',alliances:isIQ?'Finals':'Alliances',judging:'Nominations',interviews:'Judging',rankings:'Rankings','lost-found':'Lost & Found'}[view] || 'Other');
+  const activityScreen = showCommandCenter ? 'Command Center' : showEventSettings ? 'Event Setup & Settings' : showFeatures || showUserGuide ? 'Features & Guide' : showFeedback || showFeedbackViewer ? 'Feedback' : showOnline ? 'Volunteer status' : ({matches:'Matches',teams:'Teams',rulebook:'Rules',robots:'Robots',alliances:isIQ?'Finals':'Alliances',judging:'Nominations',interviews:'Judging',rankings:'Rankings','lost-found':'Lost & Found','skills-queue':'Skills Queue'}[view] || 'Other');
   const liveAction = editing ? 'Editing violation' : logFor !== null ? 'Entering violation' : nominating ? 'Adding nomination' : showTMSync ? 'Importing event data' : openTeam ? 'Viewing team' : openMatch ? 'Viewing match' : openRobot ? 'Viewing robot photos' : 'Viewing';
   useLiveActivity({eventId,sessionId:leagueSessionId,name:meName,screen:activityScreen,activity:liveAction});
 
@@ -4690,6 +4691,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
             ...(adminUnlocked ? [{ k: "rankings", label: "Rankings", Icon: BarChart3 }] : [])
           ];
           navItems.push({ k: "lost-found", label: "Lost & Found", Icon: Flag });
+          if (!isInspection && !isJudge && !isEmcee) navItems.push({k:"skills-queue",label:"Skills Queue",Icon:ListOrdered});
           navItems = visibleViewItems(navItems);
           const active = navItems.find((item) => item.k === view) || navItems[0];
           const ActiveIcon = active?.Icon || Menu;
@@ -4777,7 +4779,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
                 <button onClick={() => setMobileNavOpen(false)} className="ml-auto p-1 text-slate-500"><X size={20}/></button>
               </div>
               <div className="p-2">
-                {visibleViewItems([...navItems, { k: "lost-found", label: "Lost & Found", Icon: Flag }]).map(({ k, label, Icon }) => (
+                {visibleViewItems([...navItems, ...(!isInspection && !isJudge && !isEmcee ? [{k:"skills-queue",label:"Skills Queue",Icon:ListOrdered}] : []), { k: "lost-found", label: "Lost & Found", Icon: Flag }]).map(({ k, label, Icon }) => (
                   <button key={k} onClick={() => { setView(k); setQuery(""); window.scrollTo({top:0,left:0,behavior:"instant"}); setMobileNavOpen(false); }}
                     className={`w-full px-3 py-3 rounded-xl flex items-center gap-3 text-left font-semibold ${view === k ? "bg-[#0D0F32] text-white" : "text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700"}`}>
                     <Icon size={20}/>
@@ -4928,6 +4930,8 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
             onLogTeam={highlanderDemoLocked ? undefined : (n) => { const m = matches[openMatch]; setLogFor(n); setLogMatch(m ? { phase: m.phase, num: m.num } : null); }} onOpenPhoto={setLightbox} onDeleteViolation={deleteViolation} onEditViolation={setEditing} canManageViolation={(v) => !highlanderDemoLocked && (adminUnlocked || !!currentUserId && v.byUserId === currentUserId)} emcee={isEmcee} />
         ) : openRobot ? (
           <RobotDetail isAIR={isAIR} key={`${eventId}:${leagueSessionId || ""}:${openRobot}`} eventId={eventId} sessionId={leagueSessionId} onReferenceSaved={row=>setRobotStartRows(current=>[...current.filter(item=>item.id!==row.id),row])} meName={meName} canEditAttendance={!isJudge&&!isEmcee&&!highlanderDemoLocked} requiredRobotPhotos={requiredRobotPhotos} isIQ={isIQ&&!isAIR} team={inspectionTeam(teams.find((t) => t.number === openRobot), robotStage, divisionId)} elimination={robotStage === "elimination"} onAddPhoto={(number,data,angle)=>addRobotPhoto(number,data,inspectionAngle(angle,robotStage,divisionId))} onRemovePhoto={removeRobotPhoto} onRemovePendingPhoto={removePendingRobotPhoto} onOpenPhoto={setLightbox} canTakePhotos={!isEmcee} canDeletePhotos={!isInspection && !isEmcee} />
+        ) : view === "skills-queue" && !isInspection && !isJudge && !isEmcee ? (
+          <SkillsQueue key={eventId} eventId={eventId} eventName={event?.name || "Current event"} meName={meName} canManage={adminUnlocked}/>
         ) : view === "lost-found" ? (
           <LostFoundBoard embedded key={eventId} eventId={eventId} eventName={event?.name || "Current event"} meName={meName} canManage={adminUnlocked}/>
         ) : view === "matches" ? (
