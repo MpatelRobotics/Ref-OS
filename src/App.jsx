@@ -4931,7 +4931,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
         ) : openRobot ? (
           <RobotDetail isAIR={isAIR} key={`${eventId}:${leagueSessionId || ""}:${openRobot}`} eventId={eventId} sessionId={leagueSessionId} onReferenceSaved={row=>setRobotStartRows(current=>[...current.filter(item=>item.id!==row.id),row])} meName={meName} canEditAttendance={!isJudge&&!isEmcee&&!highlanderDemoLocked} requiredRobotPhotos={requiredRobotPhotos} isIQ={isIQ&&!isAIR} team={inspectionTeam(teams.find((t) => t.number === openRobot), robotStage, divisionId)} elimination={robotStage === "elimination"} onAddPhoto={(number,data,angle)=>addRobotPhoto(number,data,inspectionAngle(angle,robotStage,divisionId))} onRemovePhoto={removeRobotPhoto} onRemovePendingPhoto={removePendingRobotPhoto} onOpenPhoto={setLightbox} canTakePhotos={!isEmcee} canDeletePhotos={!isInspection && !isEmcee} />
         ) : view === "skills-queue" && !isInspection && !isJudge && !isEmcee ? (
-          <SkillsQueue key={eventId} eventId={eventId} eventName={event?.name || "Current event"} meName={meName} canManage={adminUnlocked}/>
+          <SkillsQueue members={eventMembers} onRefreshMembers={adminUnlocked?loadEventMembers:undefined} key={eventId} eventId={eventId} eventName={event?.name || "Current event"} meName={meName} canManage={adminUnlocked}/>
         ) : view === "lost-found" ? (
           <LostFoundBoard embedded key={eventId} eventId={eventId} eventName={event?.name || "Current event"} meName={meName} canManage={adminUnlocked}/>
         ) : view === "matches" ? (
