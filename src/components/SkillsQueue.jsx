@@ -5,7 +5,7 @@ const button='min-h-11 rounded-xl border px-4 py-3 font-semibold disabled:opacit
 const statusNames={closed:'Not staffed',busy:'Busy',available:'Available',sent:'Team on the way'};
 const actions={remove:'Field removed',configured:'Field configured',claim:'Joined field',available:'Field available',busy:'Field busy',release:'Field released',sent:'Team sent',not_sent:'Team not sent'};
 export default function SkillsQueue({eventId,eventName,meName,canManage=false,members=[],onRefreshMembers,service=defaultService}) {
- const [board,setBoard]=useState({fields:[],activity:[]}),[mode,setMode]=useState('referee'),[team,setTeam]=useState('');
+ const [board,setBoard]=useState({fields:[],activity:[]}),[mode,setMode]=useState('referee');
  const [error,setError]=useState(''),[busy,setBusy]=useState(false),[connected,setConnected]=useState(false),[loading,setLoading]=useState(true),[notice,setNotice]=useState(''),[clock,setClock]=useState(Date.now());
  const [removeKey,setRemoveKey]=useState('');
  const [newField,setNewField]=useState(''),[newRef,setNewRef]=useState(''),[assignmentDraft,setAssignmentDraft]=useState({});
@@ -46,7 +46,7 @@ export default function SkillsQueue({eventId,eventName,meName,canManage=false,me
  const refOptions=<><option value="">Unassigned</option>{referees.map(m=><option key={m.user_id} value={m.user_id}>{m.name||'Referee'} · {m.user_id.slice(-6)}</option>)}</>;
  const act=async(row,action)=>{
   if(flight.current)return;flight.current=true;++sequence.current;setBusy(true);setError('');setNotice('');
-  try{await service.update(eventId,row,action,meName,team.trim().toUpperCase());setNotice(`${actions[action]} · ${row.field_name}`);if(action==='sent')setTeam('');if(action==='remove')setRemoveKey('');if(action==='available')setAvailableConfirmed(true);await refresh();}
+  try{await service.update(eventId,row,action,meName);setNotice(`${actions[action]} · ${row.field_name}`);if(action==='remove')setRemoveKey('');if(action==='available')setAvailableConfirmed(true);await refresh();}
   catch(e){setError(e.message);setConnected(false);}
   finally{flight.current=false;setBusy(false);}
  };
@@ -64,8 +64,7 @@ export default function SkillsQueue({eventId,eventName,meName,canManage=false,me
   {mode==='manager'&&<div className="space-y-4 rounded-2xl border-2 border-indigo-300 bg-white p-5 dark:bg-slate-800">
    <h3 className="text-lg font-bold">Next available field</h3>
    {next?<><p className="text-2xl font-bold">{next.field_name}</p><p>Referee: {next.assigned_referee||'Unassigned'}. Available longest; next team goes here.</p>
-    <label className="block">Team number<input maxLength={30} value={team} onChange={e=>setTeam(e.target.value.toUpperCase())} placeholder="Team being sent" className="mt-1 block min-h-11 w-full rounded-xl border bg-transparent p-3"/></label>
-    <div className="flex flex-wrap gap-2"><button className={`${button} bg-indigo-700 text-white`} disabled={busy||!team.trim()} onClick={()=>act(next,'sent')}>Team sent</button><button className={button} disabled={busy} onClick={()=>act(next,'not_sent')}>Not sent · keep available</button></div>
+    <div className="flex flex-wrap gap-2"><button className={`${button} bg-indigo-700 text-white`} disabled={busy||!connected} onClick={()=>act(next,'sent')}>Team sent</button><button className={button} disabled={busy} onClick={()=>act(next,'not_sent')}>Not sent · keep available</button></div>
    </>:<p>{connected?'No fields are available. Wait for a referee to mark a field ready.':'Refresh to confirm which fields are available.'}</p>}
   </div>}
   <div><h3 className="mb-3 text-lg font-bold">All skills fields</h3><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

@@ -50,7 +50,7 @@ begin
    where event_id=p_event and field_key=k;
   elsif p_action in ('sent','not_sent') then
    if f.status<>'available' then raise exception 'This field is no longer available. Refresh the board.'; end if;
-   if p_action='sent' and t !~ '^[A-Z0-9][A-Z0-9-]{0,29}$' then raise exception 'Enter the team number being sent.'; end if;
+   if p_action='sent' and t<>'' and t !~ '^[A-Z0-9][A-Z0-9-]{0,29}$' then raise exception 'Invalid team number.'; end if;
    update skills_queue_fields set status=case when p_action='sent' then 'busy' else status end,team=case when p_action='sent' then t else '' end,version=version+1 where event_id=p_event and field_key=k;
   else raise exception 'Unknown queue action.';
   end if;

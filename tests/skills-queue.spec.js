@@ -6,8 +6,8 @@ test('field toggle marks available and manager acknowledgment returns it to busy
  await mount(page);await expect(page.getByRole('button',{name:'Join field',exact:true})).toHaveCount(0);
  const toggle=page.getByRole('switch',{name:'Available · Skills 1',exact:true});await toggle.click();await expect(toggle).toBeChecked();await expect(toggle).toBeDisabled();await expect(toggle).toBeEnabled({timeout:5000});
  await page.getByRole('button',{name:'Manage skills line',exact:true}).click();await page.getByRole('button',{name:'Not sent · keep available',exact:true}).click();await expect(toggle).toBeChecked();
- await page.getByLabel('Team number',{exact:true}).fill('123A');await page.getByRole('button',{name:'Team sent',exact:true}).click();await expect(toggle).not.toBeChecked();
- await expect(page.getByText('No fields are available. Wait for a referee to mark a field ready.')).toBeVisible();await expect(page.getByText(/Team 123A sent to this field/)).toBeVisible();
+ await expect(page.getByLabel('Team number',{exact:true})).toHaveCount(0);await page.getByRole('button',{name:'Team sent',exact:true}).click();await expect(toggle).not.toBeChecked();
+ await expect(page.getByText('No fields are available. Wait for a referee to mark a field ready.')).toBeVisible();
  await toggle.click();await expect(toggle).toBeChecked();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 test('available fields remain ready until acknowledged, ordered by waiting time',async({page})=>{
