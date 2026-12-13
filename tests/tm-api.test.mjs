@@ -140,7 +140,7 @@ test('scores-only preserves different team assignments and fields; empty lists r
   assert.match(result,/1 unmatched scores skipped/); assert.equal(api.matches[0].redScore,9); assert.equal(api.matches[0].field,'Field 1');
   assert.ok(!api.calls.some(c=>c[0]==='insert'));
   const empty = {...fixture(),teams:[],matches:[],rankings:[],skills:[]};
-  const count=api.calls.length; await applyTmSnapshot(normalizeTmSnapshot(empty),options); assert.equal(api.calls.length,count);
+  const before=api.calls.filter(c=>c[0]!=='tm_ranking_sync').length; await applyTmSnapshot(normalizeTmSnapshot(empty),options); assert.equal(api.calls.filter(c=>c[0]!=='tm_ranking_sync').length,before);assert.equal(api.settings.tm_ranking_sync.received,0);
 });
 test('leaving an event while reading cancels subsequent writes; failures remain retryable', async () => {
   const api=mockApi(); let current=true;
@@ -242,4 +242,14 @@ test('TM sync updates the field for an existing matching schedule without changi
   data.matches[0].matchInfo.field = '';
   await applyTmSnapshot(normalizeTmSnapshot(data), { api, eventId: 'event', hashes, current: () => true });
   assert.equal(api.matches[0].field, 'Competition Field 4');
+});
+
+test('TM rankings accept explicit team references and numeric rank strings without inferring ambiguous ranks',()=>{
+ const data=fixture();data.rankings=[{rank:'1',team:{number:'32092X'}},{rank:2,number:'123A'},{rank:'3',alliance:{teams:['456B']}},{rank:4,teamNumber:'789C'},{rank:5,teams:[{number:'999D'}]},{rank:6,alliance:{teams:[{number:'1A'},{number:'2B'}]}},{rank:'bad',team:{number:'3C'}},{rank:7,number:'4D',team:{number:'5E'}}];
+ const snapshot=normalizeTmSnapshot(data);assert.deepEqual(snapshot.rankings.map(r=>[r.number,r.rank]),[['32092X',1],['123A',2],['456B',3],['789C',4],['999D',5]]);assert.equal(snapshot.rankingDiagnostics.received,8);assert.equal(snapshot.rankingDiagnostics.accepted,5);assert.equal(snapshot.rankingDiagnostics.skipped,3);
+});
+test('TM flat ranking response is saved automatically and changed ranks are applied on the next sync',async()=>{
+ const data=fixture(),api=mockApi(),hashes={};data.rankings=[{rank:'2',team:{number:'32092X'}}];
+ await applyTmSnapshot(normalizeTmSnapshot(data),{api,eventId:'event',includeSchedule:true,hashes,current:()=>true});assert.equal(api.teams.find(t=>t.number==='32092X').rank,2);assert.equal(api.settings.tm_ranking_sync.accepted,1);
+ data.rankings[0].rank='1';await applyTmSnapshot(normalizeTmSnapshot(data),{api,eventId:'event',includeSchedule:true,hashes,current:()=>true});assert.equal(api.teams.find(t=>t.number==='32092X').rank,1);
 });

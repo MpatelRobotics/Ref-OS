@@ -1,7 +1,7 @@
 import { supabase } from './supabaseClient';
 // Setting identities: include division and optional league session in scoped setting names.
 export const divisionSettingKey = (division, key, session) => `division:${division}:${key}${session ? '@'+session : ''}`;
-const settingKeys = new Set(['vex_schedule_team_filter','qualification_records','rank_snapshot','tm_field_activity','tm_match_timing','division_alliances','tm_check_in','tm_match_times']);
+const settingKeys = new Set(['vex_schedule_team_filter','qualification_records','rank_snapshot','tm_field_activity','tm_match_timing','division_alliances','tm_check_in','tm_match_times','tm_ranking_sync']);
 const sameTeams = (a,b) => [...a].sort().join('|') === [...b].sort().join('|');
 // Division adapter: constrain match operations and relevant settings to the selected division.
 export function createDivisionApi(base, eventId, division, client = supabase, scopeZero = false) {

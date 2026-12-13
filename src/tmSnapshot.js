@@ -1,3 +1,4 @@
+import {tmRankingIdentity} from './tmRankings.js';
 import {eventCodeProgram} from '../supabase/functions/_shared/competitionProgram.js';
 import { tmMatchIdentity } from './tmMatchIdentity.js';
 const teamNumber = (value,program) => (typeof value === 'string' || Number.isSafeInteger(value)) && (['vexu','air'].includes(program)?/^[A-Z0-9-]{1,30}$/i:/^[0-9]+[A-Z]*$/i).test(String(value).trim()) ? String(value).trim().toUpperCase() : null;
@@ -15,9 +16,8 @@ export function normalizeTmSnapshot(data, session, program = 'v5') {
   const warnings = [];
   const teams = list(data.teams, 'teams').map(t => ({ number: number(t.number), name: typeof t.name === 'string' ? t.name : '' })).filter(t => t.number);
   const rankings = list(data.rankings, 'rankings').flatMap(r => {
-    const members = r.alliance?.teams;
-    if (!Array.isArray(members) || members.length !== 1 || !number(members[0].number) || !positive(r.rank)) return [];
-    return [{ number: number(members[0].number), rank: r.rank, ...(iq ? {avgPoints: [r.averageScore,r.average_score,r.avgPoints,r.averagePoints].find(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0) ?? null, played:[r.matchesPlayed,r.played,r.numMatches].find(integer) ?? null} : {}), w: r.wins, l: r.losses, t: r.ties, wp: r.wp, ap: r.ap, sp: r.sp }];
+    const identity=tmRankingIdentity(r,number);if(!identity)return [];
+    return [{ ...identity, ...(iq ? {avgPoints: [r.averageScore,r.average_score,r.avgPoints,r.averagePoints].find(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0) ?? null, played:[r.matchesPlayed,r.played,r.numMatches].find(integer) ?? null} : {}), w: r.wins, l: r.losses, t: r.ties, wp: r.wp, ap: r.ap, sp: r.sp }];
   });
   const skills = list(data.skills, 'skills').flatMap(r => !number(r.number) || !positive(r.rank) || ![r.totalScore, r.driverHighScore, r.progHighScore].every(integer) ? [] : [{ number: number(r.number), rank: r.rank, total: r.totalScore, driver: r.driverHighScore, programming: r.progHighScore, driverAttempts: r.driverAttempts, programmingAttempts: r.progAttempts }]);
   const rawMatches = list(data.matches, 'matches');
@@ -52,12 +52,12 @@ export function normalizeTmSnapshot(data, session, program = 'v5') {
   // Only genuinely duplicate pairing/game identities are ambiguous.
   const matches = candidates.filter(row => counts.get(`${row.phase}:${row.num}`) === 1);
   if (rawMatches.length - matches.length) warnings.push(`${rawMatches.length - matches.length} matches outside the selected session or with invalid identities, duplicate games were skipped.`);
-  if (rankings.length !== data.rankings.length) warnings.push('Unsupported qualification ranking rows were skipped.');
+  if (rankings.length !== data.rankings.length) warnings.push(`${rankings.length} of ${data.rankings.length} qualification rankings accepted; unsupported or ambiguous rows were kept out. Existing rankings are preserved for skipped teams.`);
   if (skills.length !== data.skills.length) warnings.push('Invalid skills rows were skipped.');
   if (teams.length !== data.teams.length) warnings.push('Invalid team rows were skipped.');
   for (const [name, rows] of Object.entries({ teams, rankings, skills })) {
     if (new Set(rows.map(r => r.number)).size !== rows.length) throw Error(`TM returned duplicate ${name} rows. Existing data is kept.`);
   }
   const checkIns = data.teams.filter(t => number(t.number)).map(t => ({ number: number(t.number), checkedIn: typeof t.checkedIn === 'boolean' ? t.checkedIn : null }));
-  return { program, event: data.event, teams, checkIns, rankings, skills, matches, scores: matches.filter(m => m.redScore != null), sessions, selectedSession, warnings };
+  return { program, rankingDiagnostics:{received:data.rankings.length,accepted:rankings.length,skipped:data.rankings.length-rankings.length,rowKeys:Object.keys(data.rankings.find(r=>r&&typeof r==='object')||{}).slice(0,20),rankType:typeof data.rankings[0]?.rank}, event: data.event, teams, checkIns, rankings, skills, matches, scores: matches.filter(m => m.redScore != null), sessions, selectedSession, warnings };
 }

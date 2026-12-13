@@ -20,6 +20,7 @@ export async function applyTmSnapshot(snapshot, { api, eventId, by, includeSched
     remember('checkIns', snapshot.checkIns);
   }
   if (checkInOnly) return 'TM check-in status checked.';
+  if(snapshot.rankingDiagnostics&&hashes.rankingDiagnostics!==JSON.stringify(snapshot.rankingDiagnostics)){await api.upsertEventSetting(eventId,'tm_ranking_sync',{...snapshot.rankingDiagnostics,importedAt:Date.now(),source:'TM API'},by);hashes.rankingDiagnostics=JSON.stringify(snapshot.rankingDiagnostics);}
   const times=snapshot.matches.filter(m=>m.scheduledAt).map(m=>({phase:m.phase,num:m.num,red:m.red,blue:m.blue,scheduledAt:m.scheduledAt}));
   if(hashes.matchTimes!==JSON.stringify(times)){await api.upsertEventSetting(eventId,'tm_match_times',{rows:times,importedAt:Date.now()},by);remember('matchTimes',times);}
   const known = new Set((await api.listTeams(eventId)).map(t => t.number));
@@ -67,5 +68,5 @@ export async function applyTmSnapshot(snapshot, { api, eventId, by, includeSched
     await api.upsertEventSetting(eventId, 'skills_rankings', { rows: snapshot.skills, importedAt: Date.now(), source: 'TM API' }, by);
     remember('skills', snapshot.skills);
   }
-  return `${added} matches added · ${scored} scores updated · ${snapshot.rankings.length} qualification rankings received · ${skipped} unmatched scores skipped.`;
+  return `${added} matches added · ${scored} scores updated · ${snapshot.rankings.length} of ${snapshot.rankingDiagnostics?.received??snapshot.rankings.length} qualification rankings imported · ${skipped} unmatched scores skipped.`;
 }
