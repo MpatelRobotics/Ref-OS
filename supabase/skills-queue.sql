@@ -38,7 +38,10 @@ begin
  select * into f from skills_queue_fields where event_id=p_event and field_key=k for update;
  if not found then raise exception 'Field no longer exists. Refresh the board.'; end if;
   if p_version is null or p_version<>f.version then raise exception 'This field changed. Refresh before trying again.'; end if;
-  if p_action in ('available','busy','release') then
+  if p_action='remove' then
+   if not public.has_event_role(p_event,array['admin']) then raise exception 'Admin access required.'; end if;
+   delete from skills_queue_fields where event_id=p_event and field_key=k;
+  elsif p_action in ('available','busy','release') then
    if p_action='release' and not public.has_event_role(p_event,array['admin']) then raise exception 'Admin access required.'; end if;
    update skills_queue_fields set status=case p_action when 'available' then 'available' when 'busy' then 'busy' else 'closed' end,
     owner_id=case when p_action='release' then null else owner_id end,
