@@ -24,7 +24,7 @@ test('manager sound plays once for a new available field and stays quiet on refr
 });
 
 test('admin creates a field with an optional referee assignment and can clear it',async({page})=>{
- await mount(page,true);await page.getByLabel('New skills field name',{exact:true}).fill('Skills 2');await page.getByLabel('Referee (optional)',{exact:true}).selectOption('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');await page.getByRole('button',{name:'Add field',exact:true}).click();
+ await mount(page,true);await expect(page.getByLabel('New skills field name',{exact:true})).toBeHidden();await page.getByText('Manage skills fields',{exact:true}).click();await page.getByLabel('New skills field name',{exact:true}).fill('Skills 2');await page.getByLabel('Referee (optional)',{exact:true}).selectOption('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');await page.getByRole('button',{name:'Add field',exact:true}).click();
  await expect(page.getByText('Assigned: Ref One',{exact:true})).toBeVisible();
  expect(await page.evaluate(()=>window.calls[0])).toEqual({a:'configure',ref:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',field:'Skills 2'});
  const card=page.getByRole('article').filter({has:page.getByRole('heading',{name:'Skills 2',exact:true})});
