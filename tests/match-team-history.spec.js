@@ -25,7 +25,7 @@ for (const developer of [false,true]) test(`team history, elimination stage and 
  await readiness.locator('summary').click();
  await expect(page.getByRole('button',{name:'View team history',exact:true})).toHaveCount(4);
  await expect(page.getByRole('button',{name:'+ Log',exact:true})).toHaveCount(4);
- await page.getByRole('button',{name:'+ Log',exact:true}).first().click();await expect(page.getByRole('heading',{name:'New violation',exact:true})).toBeVisible();await page.getByRole('button',{name:'Cancel',exact:true}).click();
+ await page.getByRole('button',{name:'+ Log',exact:true}).first().click();await expect(page.getByPlaceholder('Search code or description')).toBeVisible();await page.getByRole('button',{name:'Back',exact:true}).click();await page.getByRole('button',{name:'Cancel',exact:true}).click();
  await page.getByRole('button',{name:'View team history',exact:true}).first().click();
  await expect(page.getByRole('button',{name:'Back to Match',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Back to Match',exact:true}).click();

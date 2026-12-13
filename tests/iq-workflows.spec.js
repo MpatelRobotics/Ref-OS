@@ -38,7 +38,7 @@ test('real app selects IQ teamwork and IQ violation rules instead of V5 tools',a
  await expect(page.getByRole('button',{name:'Save shared score'})).toHaveCount(0);
  await expect(page.getByText('Shared score: 42',{exact:true})).toBeVisible();
  expect(scoreWrites).toEqual([]);
- await page.getByRole('button',{name:/123A.*Log/}).click();await page.getByRole('button',{name:'Select rules',exact:true}).click();
+ await page.getByRole('button',{name:/123A.*Log/}).click();
  await page.getByPlaceholder('Search code or description').fill('SG6');await expect(page.getByText('Possession / Plowing is limited to a maximum of one (1) Bean Bag',{exact:true}).first()).toBeVisible();await expect(page.getByText('Autonomous Win Point criteria',{exact:true})).toHaveCount(0);
  await page.screenshot({path:test.info().outputPath('iq-rule-selection.png'),fullPage:true});
 });

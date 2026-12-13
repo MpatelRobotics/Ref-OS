@@ -21,7 +21,7 @@ test('AIR workspace exposes its own rules, drone photos and shared-score match l
  await expect(page.getByRole('button',{name:'Preview finals from qualification ranks'})).toHaveCount(0);
  await page.getByRole('button',{name:/^Q1\b/}).first().click();
  await expect(page.getByText(/Pyramid Goal/)).toHaveCount(0);await expect(page.getByRole('button',{name:'AWP check',exact:true})).toHaveCount(0);
- await page.getByRole('button',{name:'+ Log',exact:true}).first().click();await page.getByRole('button',{name:'Select rules',exact:true}).click();
+ await page.getByRole('button',{name:'+ Log',exact:true}).first().click();
  await expect(page.getByText('Automatic timeout conditions',{exact:true})).toBeVisible();
 });
 

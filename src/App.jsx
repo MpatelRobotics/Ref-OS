@@ -2906,7 +2906,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
     const groups = ruleGroups?.length ? ruleGroups : [{ type, code, desc }];
     const rows = groups.map((group) => api.buildViolationRow(eventId, {
       team, type: group.type, code: normNum(group.code).replace(/[<>]/g, ""), desc: group.desc.trim(),
-      notes: notes.trim(), by: meName || "", byFullName: meFullName || meName || "", byUserId: authorId, match: cleanMatch,
+      notes: (group.notes ?? notes).trim(), by: meName || "", byFullName: meFullName || meName || "", byUserId: authorId, match: cleanMatch,
     }));
     const createdAt = Date.now();
     // Show every severity group immediately, then persist each one to the durable queue.
@@ -5713,7 +5713,7 @@ function LogModal({ requiredRobotPhotos, isIQ = false, practice = false, teams, 
   const teamScopedMatches = !edit && !!presetTeam;
   const [matchPhase, setMatchPhase] = useState((edit && edit.match?.phase) || (presetMatch?.phase) || (teamScopedMatches ? "none" : (lastMatch?.phase || "qual")));
   const [matchNum, setMatchNum] = useState((edit && edit.match?.num) || (presetMatch && presetMatch.num != null ? String(presetMatch.num) : (teamScopedMatches ? "" : (lastMatch?.num || ""))));
-  const [type, setType] = useState((edit && edit.type) || "minor");
+  const [type] = useState((edit && edit.type) || "minor");
   const [selectedRules, setSelectedRules] = useState(() => {
     const codes = splitRuleCodes((edit && edit.code) || "");
     const descriptions = splitRuleDescs((edit && edit.desc) || "");
@@ -5722,12 +5722,14 @@ function LogModal({ requiredRobotPhotos, isIQ = false, practice = false, teams, 
   const code = selectedRules.map((r) => r.code).join(" | ");
   const desc = selectedRules.map((r) => r.desc || "").join(" | ");
   const [ruleDetails,setRuleDetails]=useState(()=>parseViolationRuleNotes(isIQ?'':edit?.notes||'').details);
-  const [notes, setNotes] = useState(()=>isIQ?edit?.notes||'':parseViolationRuleNotes(edit?.notes||'').notes);
+  const [notes, setNotes] = useState(()=>parseViolationRuleNotes(edit?.notes||'',!isIQ).notes);
+  const [ruleNotes,setRuleNotes]=useState(()=>parseViolationRuleNotes(edit?.notes||'',!isIQ).ruleNotes);
+  const setRuleNote=(code,value)=>setRuleNotes(previous=>({...previous,[code]:value}));
   const detailCodes=isIQ?[]:selectedRules.map(r=>r.code);
   const [photos, setPhotos] = useState([]);
   const [keepKeys, setKeepKeys] = useState((edit && edit.photoKeys) || []);
   const [busy, setBusy] = useState(false);
-  const [showRulePicker, setShowRulePicker] = useState(false);
+  const [showRulePicker, setShowRulePicker] = useState(()=>!edit && !!presetTeam && !!presetMatch);
   const fileRef = useRef(null);
   useBackDismiss(true,()=>{
     if(busy)return false;
@@ -5756,8 +5758,8 @@ function LogModal({ requiredRobotPhotos, isIQ = false, practice = false, teams, 
         if (!group) { group = { type: ruleType, rules: [] }; groups.push(group); }
         group.rules.push(rule);
         return groups;
-      }, []).map((group) => ({ type: group.type, code: group.rules.map((rule) => rule.code).join(" | "), desc: group.rules.map((rule) => rule.desc || "").join(" | ") }));
-      await onSave({ team: creatingNew ? "" : team, newNumber, newName, type: ruleGroups[0]?.type || type, code, desc, notes:formatViolationRuleNotes(notes,detailCodes,ruleDetails), photos, keepKeys, match: { phase: matchPhase, num: matchNum }, ruleGroups });
+      }, []).map((group) => ({ type: group.type, code: group.rules.map((rule) => rule.code).join(" | "), desc: group.rules.map((rule) => rule.desc || "").join(" | "), notes: formatViolationRuleNotes(notes,group.rules.map(rule=>rule.code),isIQ?{}:ruleDetails,ruleNotes) }));
+      await onSave({ team: creatingNew ? "" : team, newNumber, newName, type: ruleGroups[0]?.type || type, code, desc, notes:formatViolationRuleNotes(notes,selectedRules.map(rule=>rule.code),isIQ?{}:ruleDetails,ruleNotes), photos, keepKeys, match: { phase: matchPhase, num: matchNum }, ruleGroups });
     } catch (e) {
       alert("Could not save: " + (e.message || e));
       setBusy(false);
@@ -5938,15 +5940,6 @@ function LogModal({ requiredRobotPhotos, isIQ = false, practice = false, teams, 
             })()}
           </div>
 
-          <div>
-            <Label>{selectedRules.length ? "Default type for new rules" : "Type"}</Label>
-            <div className="grid grid-cols-3 gap-2">
-              {ORDER.map((ty) => { const M = TYPES[ty]; const on = type === ty; return (
-                <button key={ty} onClick={() => setType(ty)} className={`py-2.5 rounded-lg border-2 font-semibold text-sm flex flex-col items-center gap-1 transition ${on ? `${M.solid} text-white border-transparent` : `bg-white dark:bg-slate-800 ${M.text} border-slate-200 dark:border-slate-700`}`}>
-                  <M.Icon size={18} /> {M.label}
-                </button>); })}
-            </div>
-          </div>
 
           <div>
             <Label>Rules cited</Label>
@@ -5959,6 +5952,7 @@ function LogModal({ requiredRobotPhotos, isIQ = false, practice = false, teams, 
                     <button type="button" onClick={() => setSelectedRules((rs) => rs.filter((x) => x.code !== r.code))} className="text-slate-400 hover:text-red-600" title="Remove rule"><X size={16} /></button>
                   </div>
                   {type !== "inspection" && <div className="mt-2 flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300"><span>Violation type</span><select aria-label={`Violation type for ${fmtRule(r.code)}`} value={r.type} onChange={(event) => setSelectedRules((rs) => rs.map((rule) => rule.code === r.code ? { ...rule, type: event.target.value } : rule))} className="ml-auto rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1.5 text-sm"><option value="minor">Minor</option><option value="major">Major</option></select></div>}
+                  {!showRulePicker && <label className="mt-2 block text-sm">Notes for {fmtRule(r.code)}<textarea aria-label={`Notes for ${fmtRule(r.code)}`} value={ruleNotes[r.code] || ""} onChange={e=>setRuleNote(r.code,e.target.value)} rows={2} className="mt-1 w-full rounded-lg border bg-white dark:bg-slate-900 p-2"/></label>}
                 </div>
               ))}
               <button type="button" onClick={() => setShowRulePicker(true)}
@@ -5977,7 +5971,7 @@ function LogModal({ requiredRobotPhotos, isIQ = false, practice = false, teams, 
         </div>
       </div>
       {showRulePicker && (
-        <RulePicker entryFields={evidenceFields} entryFooter={saveButton} entryTitle={`Violation · ${creatingNew ? newNumber : team}${fmtMatch({phase:matchPhase,num:matchNum}) ? ` · ${fmtMatch({phase:matchPhase,num:matchNum})}` : ""}`} ruleDetails={isIQ?null:ruleDetails} onSetRuleDetails={setRuleDetails} rules={rules} knownRules={knownRules} eventId={event.id}
+        <RulePicker ruleNotes={ruleNotes} onSetRuleNote={setRuleNote} entryFields={evidenceFields} entryFooter={saveButton} entryTitle={`Violation · ${creatingNew ? newNumber : team}${fmtMatch({phase:matchPhase,num:matchNum}) ? ` · ${fmtMatch({phase:matchPhase,num:matchNum})}` : ""}`} ruleDetails={isIQ?null:ruleDetails} onSetRuleDetails={setRuleDetails} rules={rules} knownRules={knownRules} eventId={event.id}
           selectedCodes={selectedRules.map((r) => r.code)}
           selectedRules={selectedRules} showRuleTypes={type !== "inspection"}
           onSetRuleType={(code, ruleType) => setSelectedRules((rs) => rs.map((rule) => rule.code === code ? { ...rule, type: ruleType } : rule))}
@@ -6002,7 +5996,7 @@ function RuleViolationDetails({code,details,onChange}) { return <>
 </>; }
 
 /* ============================ RULE PICKER ============================ */
-function RulePicker({ entryFields, entryFooter, entryTitle, ruleDetails, onSetRuleDetails, rules, knownRules, eventId, selectedCodes = [], selectedRules = [], showRuleTypes = true, onSetRuleType, onPickRule, onPickCustom, onClose }) {
+function RulePicker({ ruleNotes={}, onSetRuleNote, entryFields, entryFooter, entryTitle, ruleDetails, onSetRuleDetails, rules, knownRules, eventId, selectedCodes = [], selectedRules = [], showRuleTypes = true, onSetRuleType, onPickRule, onPickCustom, onClose }) {
   const [browsing, setBrowsing] = useState(true);
   const [q, setQ] = useState("");
   const [favoriteCodes, setFavoriteCodes] = useState(() => { try { return JSON.parse(localStorage.getItem(`refosRuleFavorites:${eventId}`) || "[]"); } catch { return []; } });
@@ -6061,6 +6055,7 @@ function RulePicker({ entryFields, entryFooter, entryTitle, ruleDetails, onSetRu
             <div className="flex items-start justify-between gap-3"><p><b className="font-mono">{fmtRule(rule.code)}</b> {rule.desc}</p><button type="button" aria-label={`Remove ${fmtRule(rule.code)}`} className="min-h-[44px] px-2 text-red-700 dark:text-red-300" onClick={()=>onPickRule(rule.code,rule.desc)}>Remove</button></div>
             {showRuleTypes && <label className="block text-sm">Violation type<select aria-label={`Violation type for ${fmtRule(rule.code)}`} value={rule.type} onChange={e=>onSetRuleType(rule.code,e.target.value)} className="ml-2 min-h-[44px] rounded-lg border bg-white dark:bg-slate-900 px-3"><option value="minor">Minor</option><option value="major">Major</option></select></label>}
             {ruleDetails && <RuleViolationDetails code={rule.code} details={ruleDetails} onChange={onSetRuleDetails}/>}
+            <label className="block text-sm font-semibold">Notes for {fmtRule(rule.code)}<textarea aria-label={`Notes for ${fmtRule(rule.code)}`} value={ruleNotes[rule.code] || ""} onChange={e=>onSetRuleNote(rule.code,e.target.value)} rows={3} placeholder="What happened for this rule?" className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-normal"/></label>
           </section>)}
           <button type="button" onClick={()=>{setQ("");setBrowsing(true);}} className="min-h-[44px] w-full rounded-lg border border-dashed border-slate-300 dark:border-slate-600 px-3 py-2 font-semibold">{selectedCodes.length ? "Add or change rules" : "Select rules"}</button>
           {entryFields}
