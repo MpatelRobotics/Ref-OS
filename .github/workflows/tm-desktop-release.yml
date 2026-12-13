@@ -49,7 +49,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Verify TM sync and live field behavior
-        run: node --test tests/tm-api.test.mjs tests/tm-live-fields.test.mjs tests/tm-mobile.test.mjs tests/tm-client-pool.test.mjs
+        run: node --test tests/tm-published-rankings.test.mjs tests/tm-api.test.mjs tests/tm-live-fields.test.mjs tests/tm-mobile.test.mjs tests/tm-client-pool.test.mjs
       - run: npm run build
       - run: npm run build:tm-desktop
       - name: Verify packaged desktop app

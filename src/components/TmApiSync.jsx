@@ -214,7 +214,7 @@ export default function TmApiSync({ open, onClose, target, eventId = '', onFetch
         {preview && <><p className="text-sm">Missing matches are added automatically. Live fields show TM's assigned match and start/stop events in Matches for all event users. Sync teams, qualification rankings, skills, and scores. Scores only update matches with matching round, number, and teams. Existing fields and team assignments are kept. Empty lists do not clear data.</p>
           {preview.sessions.length > 1 && <label className="block">TM session<select className={inputClass} value={session} onChange={e => { setSession(e.target.value); hashes.current = {}; }}><option value="">Choose a TM session</option>{preview.sessions.map(id => <option key={id} value={id}>TM session {id}</option>)}</select></label>}
           <p className="text-sm">{preview.teams.length} teams · {preview.matches.length} matches · {preview.scores.length} scored matches · {preview.rankings.length} rankings · {preview.skills.length} skills results</p>
-          <p className="text-sm font-semibold">Qualification rankings: {preview.rankingDiagnostics?.accepted??preview.rankings.length} accepted of {preview.rankingDiagnostics?.received??preview.rankings.length} received from TM.</p>
+          <p className="text-sm font-semibold">Qualification rankings: {preview.rankingDiagnostics?.accepted??preview.rankings.length} accepted of {preview.rankingDiagnostics?.received??preview.rankings.length} received from TM{preview.rankingSource==='TM local standings'?' local standings':''}.</p>
           {preview.warnings.map(w => <p key={w} className="text-sm text-amber-700 dark:text-amber-300">{w}</p>)}
         </>}
       </fieldset>

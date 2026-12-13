@@ -1,3 +1,4 @@
+import { resolveTmRankings } from './tmPublishedRankings.js';
 import { normalizeTmAddress } from './tmAddress.js';
 import { applyFieldEvent } from './tmFieldEvent.js';
 
@@ -97,6 +98,13 @@ export function createMobileTmClient({ http, sockets, cloudUrl, now = Date.now }
         return { multiServer: true, event: event.event, teams: teams.teams, matches: [], rankings: [], skills: [] };
       }
       const [teams, matches, rankings, skills] = await Promise.all([get(`/api/teams/${body.division}`), get(`/api/matches/${body.division}`), get(`/api/rankings/${body.division}/QUAL`), get('/api/skills')]);
+      const rankingResult = await resolveTmRankings({ rankings: rankings.rankings, teams: teams.teams, readPublished: async () => {
+        const result = await http({ url: new URL(`/division${body.division}/rankings`, url).href, method: 'GET', headers: {}, responseType: 'text', connectTimeout: 10000, readTimeout: 10000, disableRedirects: true });
+        current();
+        if (result.status !== 200) throw Error('TM standings unavailable.');
+        return result.data;
+      } });
+      current();
       let fieldError = '';
       if (body.liveFields) {
         try {
@@ -111,7 +119,7 @@ export function createMobileTmClient({ http, sockets, cloudUrl, now = Date.now }
           current(); await configure(url, body, auth.accessToken, sets, snapshotOperation);
         } catch { current(); await close(); fieldError = 'Live fields could not connect. Scores and rankings can still sync.'; }
       } else await close();
-      return { event: event.event, divisions: divisions.divisions, teams: teams.teams, matches: matches.matches, rankings: rankings.rankings, skills: skills.skillsRankings, connectionId, fieldError };
+      return { event: event.event, divisions: divisions.divisions, teams: teams.teams, matches: matches.matches, ...rankingResult, skills: skills.skillsRankings, connectionId, fieldError };
     },
     async close() { operation++; await close(); },
   };

@@ -48,7 +48,7 @@ export default function TmMultiServerSync({open,onClose,onExit,connectionScope='
    const data=await latest.current.onFetch({...request(row),division,liveFields:false});
    if(!active.current||ticket!==epoch.current)return;validEvent(data);
    const snapshot=normalizeTmSnapshot(data,row.session===''?undefined:Number(row.session),program);
-   update(row.id,{reviewed:data.event.code||data.event.name,sessions:snapshot.sessions,ready:snapshot.selectedSession!=null||!snapshot.sessions.length,status:`${data.event.name} · ${snapshot.matches.length} matches · ${snapshot.scores.length} scores`});
+   update(row.id,{reviewed:data.event.code||data.event.name,sessions:snapshot.sessions,ready:snapshot.selectedSession!=null||!snapshot.sessions.length,status:`${data.event.name} · ${snapshot.matches.length} matches · ${snapshot.scores.length} scores · ${snapshot.rankings.length} qualification rankings${snapshot.rankingSource==='TM local standings'?' (TM local standings)':''}${snapshot.rankingDiagnostics.received===0?' · No rankings returned; saved rankings kept':''}`});
   }catch(e){if(active.current)update(row.id,{ready:false,status:e.message||'Review failed.'});}
   finally{working.current=false;if(active.current)setBusy(false);}
  };
@@ -69,7 +69,7 @@ export default function TmMultiServerSync({open,onClose,onExit,connectionScope='
      await latest.current.onApply(snapshot,{includeSchedule:true,includeSkills:row.id===currentRows.current[0].id,hashes:state.hashes,current,refosDivisionId:Number(row.target)});
      if(!current())return;state.session=snapshot.selectedSession;state.connectionId=data.connectionId;if(state.refresh&&Date.now()>=state.refresh)state.refresh=0;
      const seconds=snapshot.matches.some(m=>['r16','qf','sf','final'].includes(m.phase))?15:30;
-     state.due=Date.now()+seconds*1000;state.checkInDue=Date.now()+5000;update(row.id,{status:`Synced · every ${seconds}s · ${new Date().toLocaleTimeString()}`});
+     state.due=Date.now()+seconds*1000;state.checkInDue=Date.now()+5000;update(row.id,{status:`Synced · ${snapshot.rankings.length} qualification rankings${snapshot.rankingSource==='TM local standings'?' from TM local standings':''}${snapshot.rankingDiagnostics.received===0?' (none returned; saved rankings kept)':''} · every ${seconds}s · ${new Date().toLocaleTimeString()}`});
     }
     if(latest.current.robotsActive&&!document.hidden&&navigator.onLine&&Date.now()>=(state.checkInDue||0)){
      const data=await latest.current.onFetch({...request(row),checkInOnly:true});if(!current())return;validEvent(data);

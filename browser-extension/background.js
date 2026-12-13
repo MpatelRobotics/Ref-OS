@@ -45,7 +45,7 @@ function make(tab){
   if(new URL(options.url).origin!==CLOUD)await addressAllowed(options.url);
   const response=await fetch(options.url,{method:options.method,headers:options.headers,body:options.method==='POST'?JSON.stringify(options.data):undefined,redirect:'error',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(20000)});
   const text=await response.text();if(text.length>12000000)throw Error('TM response is too large.');
-  let data;try{data=JSON.parse(text);}catch{throw Error('TM returned an unreadable response. Check the server address and school sign-in page.');}
+  let data;try{data=options.responseType==='text'?text:JSON.parse(text);}catch{throw Error('TM returned an unreadable response. Check the server address and school sign-in page.');}
   return {status:response.status,data};
  };
  const request=createTmClientPool(createMobileTmClient,{http,sockets,cloudUrl:CLOUD});

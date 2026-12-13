@@ -59,7 +59,7 @@ export async function applyTmSnapshot(snapshot, { api, eventId, by, includeSched
     await api.bulkUpsertRankings(eventId, snapshot.rankings);
     if (!current()) return;
     await api.upsertEventSetting(eventId, 'qualification_records', {
-      records: Object.fromEntries(snapshot.rankings.map(r => [r.number, { w: r.w, l: r.l, t: r.t, wp: r.wp, ap: r.ap, sp: r.sp, avgPoints:r.avgPoints, played:r.played }])), importedAt: Date.now(), source: 'TM API',
+      records: Object.fromEntries(snapshot.rankings.map(r => [r.number, { w: r.w, l: r.l, t: r.t, wp: r.wp, ap: r.ap, sp: r.sp, avgPoints:r.avgPoints, played:r.played }])), importedAt: Date.now(), source: snapshot.rankingSource || 'TM API',
     }, by);
     remember('rankings', snapshot.rankings);
   }
@@ -68,5 +68,5 @@ export async function applyTmSnapshot(snapshot, { api, eventId, by, includeSched
     await api.upsertEventSetting(eventId, 'skills_rankings', { rows: snapshot.skills, importedAt: Date.now(), source: 'TM API' }, by);
     remember('skills', snapshot.skills);
   }
-  return `${added} matches added · ${scored} scores updated · ${snapshot.rankings.length} of ${snapshot.rankingDiagnostics?.received??snapshot.rankings.length} qualification rankings imported · ${skipped} unmatched scores skipped.`;
+  return `${added} matches added · ${scored} scores updated · ${snapshot.rankings.length} of ${snapshot.rankingDiagnostics?.received??snapshot.rankings.length} qualification rankings imported · ${skipped} unmatched scores skipped.${snapshot.rankingDiagnostics?.received===0?" TM returned no qualification rankings; existing rankings kept.":snapshot.rankingSource==='TM local standings'?" Rankings copied from TM local standings.":""}`;
 }

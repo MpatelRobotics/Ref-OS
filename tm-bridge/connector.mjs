@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { resolveTmRankings } from '../src/tmPublishedRankings.js';
 // Local, paired read-only TM connector. No developer secrets or database writes.
 import { createServer } from 'node:http';
 import { randomBytes, randomUUID, timingSafeEqual, createHash } from 'node:crypto';
@@ -57,6 +58,11 @@ export function createConnector({ origin, pairingCode, cloudUrl = 'https://gcibs
       const [teams, matches, rankings, skills] = await Promise.all([
         get(`/api/teams/${body.division}`), get(`/api/matches/${body.division}`), get(`/api/rankings/${body.division}/QUAL`), get('/api/skills'),
       ]);
+      const rankingResult = await resolveTmRankings({ rankings: rankings.rankings, teams: teams.teams, readPublished: async () => {
+        const response = await fetcher(new URL(`/division${body.division}/rankings`, url), { redirect: 'error', credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(10000) });
+        if (!response.ok) throw Error('TM standings unavailable.');
+        return response.text();
+      } });
       let fieldError = '';
       if (body.liveFields === true) {
         try {
@@ -74,7 +80,7 @@ export function createConnector({ origin, pairingCode, cloudUrl = 'https://gcibs
           leaseUntil = Date.now() + 90000;
         } catch { live.close(); connectionId = ''; connectionKey = ''; fieldError = 'Live fields could not connect. Check that TM supports the field API; rankings and score sync can continue.'; }
       } else { live.close(); connectionId = ''; connectionKey = ''; }
-      reply({ multiServer: true, event: event.event, divisions: divisions.divisions, teams: teams.teams, matches: matches.matches, rankings: rankings.rankings, skills: skills.skillsRankings, connectionId, fieldError });
+      reply({ multiServer: true, event: event.event, divisions: divisions.divisions, teams: teams.teams, matches: matches.matches, ...rankingResult, skills: skills.skillsRankings, connectionId, fieldError });
     } catch (error) {
       const message = error instanceof Error && /^(TM |Enter |Use |Choose |This TM|Event administrator|Sign in|Too many)/.test(error.message) ? error.message : 'Could not reach TM or authorize the connector. Check the address, local network, and internet connection.';
       reply({ error: message }, 502);

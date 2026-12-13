@@ -13,7 +13,8 @@ export function normalizeTmSnapshot(data, session, program = 'v5') {
   if(program==='air'&&sourceProgram!=='air')throw Error('VEX AIR sync requires a VEX AIR TM event code.');
   if(program==='vexu'&&sourceProgram!=='vexu')throw Error('VEX U events require a VEX U TM event code. V5 and IQ codes are not accepted.');
   if (sourceProgram && sourceProgram !== program) throw Error('TM event program does not match this Ref OS event.');
-  const warnings = [];
+  const warnings = data.rankingWarning ? [data.rankingWarning] : [];
+  const rankingSource = data.rankingSource === 'TM local standings' ? data.rankingSource : 'TM API';
   const teams = list(data.teams, 'teams').map(t => ({ number: number(t.number), name: typeof t.name === 'string' ? t.name : '' })).filter(t => t.number);
   const rankings = list(data.rankings, 'rankings').flatMap(r => {
     const identity=tmRankingIdentity(r,number);if(!identity)return [];
@@ -59,5 +60,5 @@ export function normalizeTmSnapshot(data, session, program = 'v5') {
     if (new Set(rows.map(r => r.number)).size !== rows.length) throw Error(`TM returned duplicate ${name} rows. Existing data is kept.`);
   }
   const checkIns = data.teams.filter(t => number(t.number)).map(t => ({ number: number(t.number), checkedIn: typeof t.checkedIn === 'boolean' ? t.checkedIn : null }));
-  return { program, rankingDiagnostics:{received:data.rankings.length,accepted:rankings.length,skipped:data.rankings.length-rankings.length,rowKeys:Object.keys(data.rankings.find(r=>r&&typeof r==='object')||{}).slice(0,20),rankType:typeof data.rankings[0]?.rank}, event: data.event, teams, checkIns, rankings, skills, matches, scores: matches.filter(m => m.redScore != null), sessions, selectedSession, warnings };
+  return { program, rankingSource, rankingDiagnostics:{rankingSource,received:data.rankings.length,accepted:rankings.length,skipped:data.rankings.length-rankings.length,rowKeys:Object.keys(data.rankings.find(r=>r&&typeof r==='object')||{}).slice(0,20),rankType:typeof data.rankings[0]?.rank}, event: data.event, teams, checkIns, rankings, skills, matches, scores: matches.filter(m => m.redScore != null), sessions, selectedSession, warnings };
 }

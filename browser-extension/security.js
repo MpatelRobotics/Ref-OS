@@ -13,7 +13,7 @@ export function validateRequest(route,body,address){
 export function allowedHttp(value,method,address){
  const url=new URL(value);
  if(url.origin===CLOUD&&url.pathname==='/functions/v1/tm-api-token'&&method==='POST'&&!url.search)return true;
- return url.origin===address&&method==='GET'&&!url.search&&/^\/api\/(event|divisions|skills|teams\/\d+|matches\/\d+|rankings\/\d+\/QUAL|fieldsets|fieldsets\/\d+\/fields)$/.test(url.pathname);
+ return url.origin===address&&method==='GET'&&!url.search&&(/^\/division[1-9]\d*\/rankings$/.test(url.pathname)||/^\/api\/(event|divisions|skills|teams\/\d+|matches\/\d+|rankings\/\d+\/QUAL|fieldsets|fieldsets\/\d+\/fields)$/.test(url.pathname));
 }
 export function signedSocketRule(id,url,headers,extensionId){
  const u=new URL(url);

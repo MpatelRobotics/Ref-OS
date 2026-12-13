@@ -42,6 +42,10 @@ function harness() {
       return { status: 200, data: { accessToken: 'oauth-token' } };
     }
     assert.equal(url.hostname, '192.168.1.20');
+    if (options.responseType === 'text') {
+      assert.deepEqual(options.headers, {}); // Never send API/session tokens to public pages.
+      return {status:200,data:resources[url.pathname]};
+    }
     const expected = createHmac('sha256', 'event-key').update(`GET\n${url.pathname}\ntoken:oauth-token\nhost:${url.host}\nx-tm-date:${options.headers['x-tm-date']}\n`).digest('hex');
     assert.equal(options.headers['x-tm-signature'], expected);
     assert.equal(options.headers.Authorization, 'Bearer oauth-token');
@@ -52,6 +56,18 @@ function harness() {
   return { client, http, sockets, resources, requests, opens, emit: data => listener(data), advance: ms => time += ms, closed: () => closed, hasListener: () => Boolean(listener) };
 }
 const settings = { address: '192.168.1.20:8080', apiKey: 'event-key', authorization: 'Bearer user-session', anonKey: 'public-anon', eventId: 'event-id', division: 1, liveFields: true };
+
+test('mobile and extension fallback reads the selected division only after an empty signed API response', async()=>{
+ const h=harness();h.resources['/api/rankings/1/QUAL']={rankings:[]};
+ h.resources['/division1/rankings']='<h1>Rankings<br><small>Main</small></h1><table><tr><th>Rank</th><th>Team #</th><th>Matches</th></tr><tr><td>3</td><td>1A</td><td>2</td></tr></table>';
+ try {
+  const result=await h.client.request('snapshot',settings);
+  assert.deepEqual(result.rankings,[{rank:3,number:'1A',numMatches:2}]);assert.equal(result.rankingSource,'TM local standings');
+  h.resources['/division1/rankings']='<h1>Login</h1>';
+  const failed=await h.client.request('snapshot',settings);
+  assert.deepEqual(failed.rankings,[]);assert.match(failed.rankingWarning,/Existing rankings are kept/);assert.equal(failed.matches.length,1);
+ }finally{await h.client.close();}
+});
 
 test('mobile snapshot reads fresh rankings and scores, streams fields, reuses sockets and clears on disconnect', async () => {
   const h = harness();

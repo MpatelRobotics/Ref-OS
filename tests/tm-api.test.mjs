@@ -155,7 +155,9 @@ test('real connector HTTP flow authorizes admin and reads documented resources; 
   const resources=fixture(),paths=[]; let cloudCalls=0, denied=false;
   const server=createConnector({origin:'https://refos.test',pairingCode:'paired',cloudUrl:'https://cloud.test',fetcher:async(url,options)=>{
     if(String(url).startsWith('https://cloud.test')) {cloudCalls++;assert.equal(options.headers.Authorization,'Bearer user-session');assert.equal(JSON.parse(options.body).eventId,'event-id');return denied?json({error:'Event administrator access is required.'},{status:403}):json({accessToken:'approved-bearer'});}
-    const path=new URL(url).pathname;paths.push(path);assert.equal(options.headers.Authorization,'Bearer approved-bearer');
+    const path=new URL(url).pathname;paths.push(path);
+    if(path==='/division1/rankings'){assert.equal(options.headers,undefined);return new Response('<h1>Rankings</h1><table><tr><th>Rank</th><th>Team #</th></tr><tr><td>2</td><td>32092X</td></tr></table>');}
+    assert.equal(options.headers.Authorization,'Bearer approved-bearer');
     const data={'/api/event':{event:resources.event},'/api/divisions':{divisions:[{id:1,name:'Division 1'}]},'/api/teams/1':{teams:resources.teams},'/api/matches/1':{matches:resources.matches},'/api/rankings/1/QUAL':{rankings:resources.rankings},'/api/skills':{skillsRankings:resources.skills}};
     return json(data[path]);
   }});
@@ -169,7 +171,10 @@ test('real connector HTTP flow authorizes admin and reads documented resources; 
   resources.matches[0].finalScore=[144,3];
   const fresh=await send();assert.equal(fresh.status,200);assert.equal(normalizeTmSnapshot(await fresh.json()).scores[0].redScore,144);
   for(const path of ['/api/matches/1','/api/rankings/1/QUAL','/api/skills','/api/teams/1'])assert.equal(paths.filter(value=>value===path).length,2);
-  denied=true;assert.equal((await send()).status,502);assert.equal(paths.length,12);
+  resources.rankings=[];
+  const fallback=await (await send()).json();assert.equal(fallback.rankingSource,'TM local standings');assert.deepEqual(fallback.rankings,[{rank:2,number:'32092X'}]);
+  assert.equal(normalizeTmSnapshot(fallback).rankings[0].rank,2);
+  const pathCount=paths.length;denied=true;assert.equal((await send()).status,502);assert.equal(paths.length,pathCount);
 });
 
 test('forced refresh fetches fresh data without conditional-cache headers', async () => {
