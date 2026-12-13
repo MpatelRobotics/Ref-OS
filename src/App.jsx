@@ -5971,7 +5971,7 @@ function LogModal({ requiredRobotPhotos, isIQ = false, practice = false, teams, 
         </div>
       </div>
       {showRulePicker && (
-        <RulePicker ruleNotes={ruleNotes} onSetRuleNote={setRuleNote} entryFields={evidenceFields} entryFooter={saveButton} entryTitle={`Violation · ${creatingNew ? newNumber : team}${fmtMatch({phase:matchPhase,num:matchNum}) ? ` · ${fmtMatch({phase:matchPhase,num:matchNum})}` : ""}`} ruleDetails={isIQ?null:ruleDetails} onSetRuleDetails={setRuleDetails} rules={rules} knownRules={knownRules} eventId={event.id}
+        <RulePicker pinnedCodes={!isIQ && !["vexu","air"].includes(event.competitionProgram) ? ["SG9","SG10"] : []} ruleNotes={ruleNotes} onSetRuleNote={setRuleNote} entryFields={evidenceFields} entryFooter={saveButton} entryTitle={`Violation · ${creatingNew ? newNumber : team}${fmtMatch({phase:matchPhase,num:matchNum}) ? ` · ${fmtMatch({phase:matchPhase,num:matchNum})}` : ""}`} ruleDetails={isIQ?null:ruleDetails} onSetRuleDetails={setRuleDetails} rules={rules} knownRules={knownRules} eventId={event.id}
           selectedCodes={selectedRules.map((r) => r.code)}
           selectedRules={selectedRules} showRuleTypes={type !== "inspection"}
           onSetRuleType={(code, ruleType) => setSelectedRules((rs) => rs.map((rule) => rule.code === code ? { ...rule, type: ruleType } : rule))}
@@ -5996,7 +5996,7 @@ function RuleViolationDetails({code,details,onChange}) { return <>
 </>; }
 
 /* ============================ RULE PICKER ============================ */
-function RulePicker({ ruleNotes={}, onSetRuleNote, entryFields, entryFooter, entryTitle, ruleDetails, onSetRuleDetails, rules, knownRules, eventId, selectedCodes = [], selectedRules = [], showRuleTypes = true, onSetRuleType, onPickRule, onPickCustom, onClose }) {
+function RulePicker({ pinnedCodes=[], ruleNotes={}, onSetRuleNote, entryFields, entryFooter, entryTitle, ruleDetails, onSetRuleDetails, rules, knownRules, eventId, selectedCodes = [], selectedRules = [], showRuleTypes = true, onSetRuleType, onPickRule, onPickCustom, onClose }) {
   const ruleScrollRef=React.useRef(null), pendingRuleScroll=React.useRef(null);
   React.useLayoutEffect(()=>{
     const code=pendingRuleScroll.current;
@@ -6051,6 +6051,10 @@ function RulePicker({ ruleNotes={}, onSetRuleNote, entryFields, entryFooter, ent
         <h2 className="font-bold text-slate-900 dark:text-slate-100 flex-1">{entryTitle || "Cite rules"}</h2>
         {!entryFooter && <button type="button" onClick={onClose} className="hidden sm:block px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-sm font-semibold">Done{selectedCodes.length ? ` (${selectedCodes.length})` : ""}</button>}
       </div>
+      {pinnedCodes.some(code=>byCode.has(code)) && <div role="group" aria-label="Quick select rules" className="shrink-0 flex items-center gap-2 border-b border-slate-200 dark:border-slate-700 px-3 py-2 bg-slate-50 dark:bg-slate-900">
+        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Quick select</span>
+        {pinnedCodes.map(code=>byCode.get(code)).filter(Boolean).map(rule=><button key={rule.code} type="button" aria-label={`Quick select ${fmtRule(rule.code)}`} aria-pressed={selectedCodes.includes(rule.code)} onClick={()=>chooseRule(rule)} className={`min-h-[44px] rounded-lg border px-4 py-2 font-mono font-bold ${selectedCodes.includes(rule.code)?"border-emerald-600 bg-emerald-600 text-white":"border-slate-300 bg-white text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"}`}>{fmtRule(rule.code)}</button>)}
+      </div>}
       <div className="p-3 border-b border-slate-100 shrink-0">
         <div className="relative">
           <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
