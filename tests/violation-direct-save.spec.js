@@ -51,3 +51,11 @@ test('save multiple rules straight from selection when notes and photos are unne
  await mount(page,true,undefined,{phase:'qual',num:'9'});await page.getByRole('button',{name:'SG9 Protected goals',exact:true}).click();await page.getByPlaceholder('Search code or description').fill('SG10');await page.getByRole('button',{name:'SG10 Neutral goals',exact:true}).click();
  await expect(page.getByPlaceholder('Search code or description')).toBeVisible();await page.getByRole('button',{name:'Save violation',exact:true}).click();expect((await page.evaluate(()=>window.saved)).code).toBe('SG9 | SG10');
 });
+
+test('selecting a rule scrolls its form into view without focusing the keyboard',async({page})=>{
+ await mount(page,true,undefined,{phase:'qual',num:'9'});
+ await page.getByRole('button',{name:'SG9 Protected goals',exact:true}).click();await page.getByPlaceholder('Search code or description').fill('SG10');
+ await page.getByRole('button',{name:'SG10 Neutral goals',exact:true}).click();
+ const form=page.locator('[data-rule-form="SG10"]');await expect(form).toBeInViewport();await expect(page.getByLabel('Notes for SG10',{exact:true})).toBeInViewport();await expect(page.getByLabel('Notes for SG10',{exact:true})).not.toBeFocused();
+ const top=await form.boundingBox();expect(top.y).toBeLessThan(page.viewportSize().height/2);
+});

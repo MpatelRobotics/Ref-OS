@@ -5997,6 +5997,13 @@ function RuleViolationDetails({code,details,onChange}) { return <>
 
 /* ============================ RULE PICKER ============================ */
 function RulePicker({ ruleNotes={}, onSetRuleNote, entryFields, entryFooter, entryTitle, ruleDetails, onSetRuleDetails, rules, knownRules, eventId, selectedCodes = [], selectedRules = [], showRuleTypes = true, onSetRuleType, onPickRule, onPickCustom, onClose }) {
+  const ruleScrollRef=React.useRef(null), pendingRuleScroll=React.useRef(null);
+  React.useLayoutEffect(()=>{
+    const code=pendingRuleScroll.current;
+    if(!code || !selectedCodes.includes(code))return;
+    const form=Array.from(ruleScrollRef.current?.querySelectorAll('[data-rule-form]') || []).find(node=>node.dataset.ruleForm===code);
+    if(form){pendingRuleScroll.current=null;form.scrollIntoView({block:'start',behavior:'auto'});}
+  },[selectedCodes.join('|')]);
   const [q, setQ] = useState("");
   const [favoriteCodes, setFavoriteCodes] = useState(() => { try { return JSON.parse(localStorage.getItem(`refosRuleFavorites:${eventId}`) || "[]"); } catch { return []; } });
   const [recentCodes, setRecentCodes] = useState(() => { try { return JSON.parse(localStorage.getItem(`refosRecentRules:${eventId}`) || "[]"); } catch { return []; } });
@@ -6016,7 +6023,7 @@ function RulePicker({ ruleNotes={}, onSetRuleNote, entryFields, entryFooter, ent
     const next = [code, ...recentCodes.filter((c) => c !== code)].slice(0, 8);
     setRecentCodes(next); localStorage.setItem(`refosRecentRules:${eventId}`, JSON.stringify(next));
   };
-  const chooseRule = (r) => { rememberRule(r.code); onPickRule(r.code, r.desc); };
+  const chooseRule = (r) => { if(entryFields&&!selectedCodes.includes(r.code))pendingRuleScroll.current=r.code;rememberRule(r.code); onPickRule(r.code, r.desc); };
   const filtered = query ? all.filter((r) => r.code.toUpperCase().includes(uq) || (r.desc || "").toUpperCase().includes(uq)) : all;
   const groups = [];
   if (!query) {
@@ -6050,9 +6057,9 @@ function RulePicker({ ruleNotes={}, onSetRuleNote, entryFields, entryFooter, ent
             className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 focus:outline-none focus:ring-2 focus:ring-slate-300" />
         </div>
       </div>
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch]">
+      <div ref={ruleScrollRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch]">
         {showCustom && (
-          <button onClick={() => {onPickCustom(uq.replace(/[<>]/g, ""));}} className="w-full text-left px-4 py-3 border-b border-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700 dark:bg-slate-900">
+          <button onClick={() => {const code=uq.replace(/[<>]/g, "");if(entryFields&&!selectedCodes.includes(code))pendingRuleScroll.current=code;onPickCustom(code);}} className="w-full text-left px-4 py-3 border-b border-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700 dark:bg-slate-900">
             <span className="font-mono font-bold text-slate-900 dark:text-slate-100">Use {fmtRule(uq)}</span>
             <span className="text-sm text-slate-500 dark:text-slate-400 ml-2">custom — not in the rulebook</span>
           </button>
@@ -6062,7 +6069,7 @@ function RulePicker({ ruleNotes={}, onSetRuleNote, entryFields, entryFooter, ent
           <div key={g.cat}>
             <div className="sticky top-0 bg-slate-100 dark:bg-slate-700 px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{g.cat}</div>
             {g.items.map((r) => (
-              <div key={`${g.cat}-${r.code}`} className="flex flex-wrap items-center border-b border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700">
+              <div key={`${g.cat}-${r.code}`} data-rule-form={g.selected?r.code:undefined} className="scroll-mt-10 flex flex-wrap items-center border-b border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700">
                 <button onClick={() => chooseRule(r)} className="flex-1 min-w-0 text-left px-4 py-2.5 flex gap-3 items-center">
                   <span className={`w-5 h-5 shrink-0 rounded border grid place-items-center ${selectedCodes.includes(r.code) ? "bg-emerald-600 border-emerald-600 text-white" : "border-slate-300 dark:border-slate-600"}`}>{selectedCodes.includes(r.code) ? "✓" : ""}</span>
                   <span className="font-mono font-bold text-slate-900 dark:text-slate-100 w-16 shrink-0">{fmtRule(r.code)}</span>
