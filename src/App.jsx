@@ -6039,7 +6039,8 @@ function RulePicker({ ruleNotes={}, onSetRuleNote, entryFields, entryFooter, ent
   }
   if(entryFields && selectedCodes.length){
     for(const group of groups)group.items=group.items.filter(rule=>!selectedCodes.includes(rule.code));
-    groups.unshift({cat:'Selected rules',selected:true,items:selectedRules.map(rule=>byCode.get(rule.code)||{...rule,category:'Custom'})});
+    const selectedGroup={cat:'Selected rules',selected:true,items:selectedRules.map(rule=>byCode.get(rule.code)||{...rule,category:'Custom'})};
+    if(query)groups.push(selectedGroup);else groups.unshift(selectedGroup);
   }
   const exact = all.some((r) => r.code.toUpperCase() === uq);
   const showCustom = query && !exact;

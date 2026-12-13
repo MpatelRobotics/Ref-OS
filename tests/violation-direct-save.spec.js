@@ -64,3 +64,10 @@ test('rule search clears after standard and custom selections while retaining se
  await mount(page,true,undefined,{phase:'qual',num:'9'});const search=page.getByPlaceholder('Search code or description');await search.fill('SG9');await page.getByRole('button',{name:'SG9 Protected goals',exact:true}).click();await expect(search).toHaveValue('');await expect(page.getByLabel('Notes for SG9',{exact:true})).toBeVisible();
  await search.fill('CUSTOM');await page.getByRole('button',{name:/Use CUSTOM/}).click();await expect(search).toHaveValue('');await expect(page.getByLabel('Notes for CUSTOM',{exact:true})).toBeVisible();await expect(page.getByLabel('Notes for SG9',{exact:true})).toHaveCount(1);
 });
+
+test('search results precede selected forms and selected forms return to the top after selection',async({page})=>{
+ await mount(page,true,undefined,{phase:'qual',num:'9'});const search=page.getByPlaceholder('Search code or description');await page.getByRole('button',{name:'SG9 Protected goals',exact:true}).click();await page.getByLabel('Notes for SG9',{exact:true}).fill('Keep this note');
+ await search.fill('SG10');const result=page.getByRole('button',{name:'SG10 Neutral goals',exact:true});
+ const order=await result.evaluate((node)=>Boolean(node.compareDocumentPosition(document.querySelector('[data-rule-form="SG9"]')) & Node.DOCUMENT_POSITION_FOLLOWING));expect(order).toBe(true);
+ await result.click();await expect(search).toHaveValue('');await expect(page.getByLabel('Notes for SG9',{exact:true})).toHaveValue('Keep this note');await expect(page.locator('[data-rule-form]')).toHaveCount(2);
+});
