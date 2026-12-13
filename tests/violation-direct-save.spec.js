@@ -1,0 +1,33 @@
+import {test,expect} from '@playwright/test';
+import {readFileSync} from 'node:fs';
+import {transformSync} from 'esbuild';
+const source=readFileSync(new URL('../src/App.jsx',import.meta.url),'utf8');
+const phases=source.slice(source.indexOf('const MATCH_PHASES ='),source.indexOf('const splitRuleCodes'));
+const picker=source.slice(source.indexOf('function RulePicker('),source.indexOf('/* ============================ MATCH LIST'));
+const modal=source.slice(source.indexOf('function LogModal('),source.indexOf('/* ============================ RULE PICKER'));
+const moduleText=transformSync(`import {resetViewport} from '/src/resetViewport.js';import useBackDismiss from '/src/useBackDismiss.js';import {parseViolationRuleNotes,validViolationRuleDetails,formatViolationRuleNotes} from '/src/violationRuleNotes.js';import React from '/node_modules/.vite/deps/react.js';const {useState,useMemo,useRef,useEffect}=React;import {X,Camera,Plus,UserCircle2,AlertTriangle,ShieldAlert,ClipboardCheck,ChevronLeft,Search,Star} from '/node_modules/.vite/deps/lucide-react.js';const ORDER=['minor','major','inspection'];const TYPES=Object.fromEntries(ORDER.map(key=>[key,{label:key,Icon:AlertTriangle,solid:'bg-red-700',solidHover:'hover:bg-red-800'}]));const Label=({children})=>React.createElement('p',null,children);const Thumb=()=>null;const normNum=value=>String(value||'').trim().toUpperCase();const splitRuleCodes=value=>String(value||'').split('|').filter(Boolean);const splitRuleDescs=value=>String(value||'').split('|');const fmtRule=value=>value;const fieldDisplayName=value=>value;const DEFAULT_FIELD_NAMES=[];const createPortal=(await import('/node_modules/.vite/deps/react-dom.js')).default.createPortal;const compress=async()=> 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/6l8AAAAASUVORK5CYII=';${picker}${phases}${modal.replace('function LogModal(','export default function LogModal(')}`,{loader:'jsx',format:'esm'}).code;
+async function mount(page,scoped=true,teams=[{number:"1069A",name:"Team"}]){await page.route('**/skills-log.js',r=>r.fulfill({contentType:'text/javascript',body:moduleText}));await page.route('**/skills-test',r=>r.fulfill({contentType:'text/html',body:`<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="root"></div><script type="module">import '/src/index.css';const React=(await import('/node_modules/.vite/deps/react.js')).default;const ReactDOM=(await import('/node_modules/.vite/deps/react-dom_client.js')).default;const Modal=(await import('/skills-log.js')).default;ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(Modal,{teams:${JSON.stringify(teams)},presetTeam:${scoped?"'1069A'":"null"},viols:[],knownRules:{},me:{name:'Staff'},event:{id:'event'},matches:{},rules:[{code:'SG9',desc:'Protected goals',category:'Game'},{code:'SG10',desc:'Neutral goals',category:'Game'}],onSave:async data=>{window.saved=data;},onClose:()=>{}}));</script></body></html>`}));await page.goto('/skills-test');}
+
+test('save rule details, notes and photos directly without Done, retaining draft across rule changes',async({page},testInfo)=>{
+ await mount(page);await page.getByRole('button',{name:'Select rules',exact:true}).click();
+ await page.getByRole('button',{name:'SG9 Protected goals',exact:true}).click();
+ await expect(page.getByRole('button',{name:/^Done/})).toHaveCount(0);
+ await page.getByLabel('What happened?',{exact:true}).selectOption('Touch');
+ await page.getByLabel('SG9: How many touched?').fill('3');
+ await page.getByPlaceholder(/What happened, where/).fill('Observed from the blue side');
+ await page.getByLabel('Violation photos',{exact:true}).setInputFiles({name:'robot.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/6l8AAAAASUVORK5CYII=','base64')});
+ await expect(page.getByAltText('robot',{exact:true})).toHaveCount(1);
+ await page.getByRole('button',{name:'Add or change rules',exact:true}).click();
+ await page.getByPlaceholder('Search code or description').fill('SG10');
+ await page.getByRole('button',{name:'SG10 Neutral goals',exact:true}).click();
+ await expect(page.getByPlaceholder(/What happened, where/)).toHaveValue('Observed from the blue side');
+ await page.getByRole('combobox',{name:'Violation type for SG10',exact:true}).selectOption('major');
+ await expect(page.getByLabel('What happened?',{exact:true})).toHaveValue('Touch');
+ const save=page.getByRole('button',{name:'Save violation',exact:true});await expect(save).toBeEnabled();const box=await save.boundingBox();expect(box.y+box.height).toBeLessThanOrEqual(page.viewportSize().height);await page.screenshot({path:testInfo.outputPath('direct-violation-entry.png')});await save.click();
+ const saved=await page.evaluate(()=>window.saved);expect(saved.code).toBe('SG9 | SG10');expect(saved.notes).toContain('Observed from the blue side');expect(saved.notes).toContain('[SG9] Touch; count: 3');expect(saved.photos).toHaveLength(1);expect(saved.ruleGroups.map(r=>r.type)).toEqual(['minor','major']);
+});
+test('removing a selected rule disables save and back preserves the remaining draft',async({page})=>{
+ await mount(page);await page.getByRole('button',{name:'Select rules',exact:true}).click();await page.getByRole('button',{name:'SG9 Protected goals',exact:true}).click();
+ await page.getByPlaceholder(/What happened, where/).fill('Draft');await page.getByRole('button',{name:'Remove SG9',exact:true}).click();await expect(page.getByRole('button',{name:'Save violation',exact:true})).toBeDisabled();
+ await page.getByRole('button',{name:'Back',exact:true}).click();await expect(page.getByPlaceholder(/What happened, where/)).toHaveValue('Draft');await expect(page.getByRole('button',{name:'Save violation',exact:true})).toBeDisabled();
+});

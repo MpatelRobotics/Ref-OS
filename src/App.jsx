@@ -5784,9 +5784,39 @@ function LogModal({ requiredRobotPhotos, isIQ = false, practice = false, teams, 
     await doSave();
   };
 
+  // The form and rule screen share one draft and one save action.
+  const evidenceFields = <div className="space-y-4">
+          <div>
+            <Label>Robot photos</Label>
+            <div className="flex gap-2 flex-wrap">
+              {keepKeys.map((k) => (
+                <div key={k} className="relative">
+                  <Thumb pkey={k} onOpen={onOpenPhoto} />
+                  <button onClick={() => setKeepKeys((ks) => ks.filter((x) => x !== k))} className="absolute -top-1.5 -right-1.5 bg-slate-900 text-white rounded-full p-0.5"><X size={13} /></button>
+                </div>
+              ))}
+              {photos.map((p, i) => (
+                <div key={i} className="relative">
+                  <img src={p} className="w-20 h-20 rounded-lg object-cover border border-slate-200 dark:border-slate-700" alt="robot" />
+                  <button onClick={() => setPhotos((ps) => ps.filter((_, j) => j !== i))} className="absolute -top-1.5 -right-1.5 bg-slate-900 text-white rounded-full p-0.5"><X size={13} /></button>
+                </div>
+              ))}
+              {keepKeys.length + photos.length < 6 && (<button type="button" aria-label="Add violation photos" onClick={() => fileRef.current?.click()} className="w-20 h-20 rounded-lg border-2 border-dashed border-slate-300 dark:border-slate-600 grid place-items-center text-slate-400 hover:border-slate-400 hover:text-slate-500 dark:text-slate-400"><Camera size={22} /></button>)}
+              <input ref={fileRef} aria-label="Violation photos" type="file" accept="image/*" capture="environment" multiple hidden onChange={(e) => { addPhotos(e.target.files); e.target.value = ""; }} />
+            </div>
+          </div>
+
+          <div>
+            <Label>Notes</Label>
+            <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="What happened, where on the field, who was told…"
+              className="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-slate-300" />
+          </div>
+  </div>;
+  const saveButton = <button onClick={submit} disabled={!valid || busy} className={`flex-1 py-3 rounded-lg font-semibold text-white transition ${valid && !busy ? `${T.solid} ${T.solidHover}` : "bg-slate-300"}`}>{busy ? "Saving…" : practice ? "Add practice entry" : edit ? "Save changes" : "Save violation"}</button>;
+
   return (
     <div className="fixed inset-0 z-[80] bg-black/40 flex items-end sm:items-center justify-center">
-      <div className="bg-slate-50 dark:bg-slate-900 w-full h-[92dvh] sm:h-auto sm:max-h-[92dvh] sm:max-w-lg sm:rounded-2xl rounded-t-2xl flex flex-col overflow-hidden">
+      <div style={showRulePicker ? {display:"none"} : undefined} className="bg-slate-50 dark:bg-slate-900 w-full h-[92dvh] sm:h-auto sm:max-h-[92dvh] sm:max-w-lg sm:rounded-2xl rounded-t-2xl flex flex-col overflow-hidden">
         <div className="shrink-0 bg-slate-50 dark:bg-slate-900 px-4 py-3 flex items-center justify-between border-b border-slate-200 dark:border-slate-700">
           <h2 className="font-bold text-slate-900 dark:text-slate-100">{practice ? "Practice violation · Not saved" : edit ? "Edit violation" : "New violation"}</h2>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-600 dark:text-slate-300"><X size={22} /></button>
@@ -5939,39 +5969,15 @@ function LogModal({ requiredRobotPhotos, isIQ = false, practice = false, teams, 
             <p className="text-[11px] text-slate-400 mt-1">Select every rule that applies, then set each rule to Minor or Major. Rules with different types are saved as separate entries.</p>
           </div>
 
-          <div>
-            <Label>Robot photos</Label>
-            <div className="flex gap-2 flex-wrap">
-              {keepKeys.map((k) => (
-                <div key={k} className="relative">
-                  <Thumb pkey={k} onOpen={onOpenPhoto} />
-                  <button onClick={() => setKeepKeys((ks) => ks.filter((x) => x !== k))} className="absolute -top-1.5 -right-1.5 bg-slate-900 text-white rounded-full p-0.5"><X size={13} /></button>
-                </div>
-              ))}
-              {photos.map((p, i) => (
-                <div key={i} className="relative">
-                  <img src={p} className="w-20 h-20 rounded-lg object-cover border border-slate-200 dark:border-slate-700" alt="robot" />
-                  <button onClick={() => setPhotos((ps) => ps.filter((_, j) => j !== i))} className="absolute -top-1.5 -right-1.5 bg-slate-900 text-white rounded-full p-0.5"><X size={13} /></button>
-                </div>
-              ))}
-              {keepKeys.length + photos.length < 6 && (<button onClick={() => fileRef.current?.click()} className="w-20 h-20 rounded-lg border-2 border-dashed border-slate-300 dark:border-slate-600 grid place-items-center text-slate-400 hover:border-slate-400 hover:text-slate-500 dark:text-slate-400"><Camera size={22} /></button>)}
-              <input ref={fileRef} type="file" accept="image/*" capture="environment" multiple hidden onChange={(e) => { addPhotos(e.target.files); e.target.value = ""; }} />
-            </div>
-          </div>
-
-          <div>
-            <Label>Notes</Label>
-            <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="What happened, where on the field, who was told…"
-              className="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-slate-300" />
-          </div>
+          {!showRulePicker && evidenceFields}
         </div>
         <div className="shrink-0 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex gap-2 shadow-[0_-8px_20px_rgba(15,23,42,0.08)]">
           <button onClick={onClose} className="px-4 py-3 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 font-medium text-slate-600 dark:text-slate-300">Cancel</button>
-          <button onClick={submit} disabled={!valid || busy} className={`flex-1 py-3 rounded-lg font-semibold text-white transition ${valid && !busy ? `${T.solid} ${T.solidHover}` : "bg-slate-300"}`}>{busy ? "Saving…" : practice ? "Add practice entry" : edit ? "Save changes" : "Save violation"}</button>
+          {!showRulePicker && saveButton}
         </div>
       </div>
       {showRulePicker && (
-        <RulePicker ruleDetails={isIQ?null:ruleDetails} onSetRuleDetails={setRuleDetails} rules={rules} knownRules={knownRules} eventId={event.id}
+        <RulePicker entryFields={evidenceFields} entryFooter={saveButton} entryTitle={`Violation · ${creatingNew ? newNumber : team}${fmtMatch({phase:matchPhase,num:matchNum}) ? ` · ${fmtMatch({phase:matchPhase,num:matchNum})}` : ""}`} ruleDetails={isIQ?null:ruleDetails} onSetRuleDetails={setRuleDetails} rules={rules} knownRules={knownRules} eventId={event.id}
           selectedCodes={selectedRules.map((r) => r.code)}
           selectedRules={selectedRules} showRuleTypes={type !== "inspection"}
           onSetRuleType={(code, ruleType) => setSelectedRules((rs) => rs.map((rule) => rule.code === code ? { ...rule, type: ruleType } : rule))}
@@ -5996,7 +6002,8 @@ function RuleViolationDetails({code,details,onChange}) { return <>
 </>; }
 
 /* ============================ RULE PICKER ============================ */
-function RulePicker({ ruleDetails, onSetRuleDetails, rules, knownRules, eventId, selectedCodes = [], selectedRules = [], showRuleTypes = true, onSetRuleType, onPickRule, onPickCustom, onClose }) {
+function RulePicker({ entryFields, entryFooter, entryTitle, ruleDetails, onSetRuleDetails, rules, knownRules, eventId, selectedCodes = [], selectedRules = [], showRuleTypes = true, onSetRuleType, onPickRule, onPickCustom, onClose }) {
+  const [browsing, setBrowsing] = useState(true);
   const [q, setQ] = useState("");
   const [favoriteCodes, setFavoriteCodes] = useState(() => { try { return JSON.parse(localStorage.getItem(`refosRuleFavorites:${eventId}`) || "[]"); } catch { return []; } });
   const [recentCodes, setRecentCodes] = useState(() => { try { return JSON.parse(localStorage.getItem(`refosRecentRules:${eventId}`) || "[]"); } catch { return []; } });
@@ -6016,7 +6023,7 @@ function RulePicker({ ruleDetails, onSetRuleDetails, rules, knownRules, eventId,
     const next = [code, ...recentCodes.filter((c) => c !== code)].slice(0, 8);
     setRecentCodes(next); localStorage.setItem(`refosRecentRules:${eventId}`, JSON.stringify(next));
   };
-  const chooseRule = (r) => { rememberRule(r.code); onPickRule(r.code, r.desc); };
+  const chooseRule = (r) => { rememberRule(r.code); onPickRule(r.code, r.desc); if(entryFields) setBrowsing(false); };
   const filtered = query ? all.filter((r) => r.code.toUpperCase().includes(uq) || (r.desc || "").toUpperCase().includes(uq)) : all;
   const groups = [];
   if (!query) {
@@ -6036,19 +6043,31 @@ function RulePicker({ ruleDetails, onSetRuleDetails, rules, knownRules, eventId,
     <div className="fixed inset-0 z-[100] h-[100dvh] min-h-0 bg-white dark:bg-slate-800 flex flex-col font-sans overflow-hidden">
       <div className="px-3 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] border-b border-slate-200 dark:border-slate-700 flex items-center gap-2 shrink-0">
         <button onClick={onClose} className="refos-back-button"><ChevronLeft size={22} /> Back</button>
-        <h2 className="font-bold text-slate-900 dark:text-slate-100 flex-1">Cite rules</h2>
-        <button type="button" onClick={onClose} className="hidden sm:block px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-sm font-semibold">Done{selectedCodes.length ? ` (${selectedCodes.length})` : ""}</button>
+        <h2 className="font-bold text-slate-900 dark:text-slate-100 flex-1">{entryTitle || "Cite rules"}</h2>
+        {!entryFooter && <button type="button" onClick={onClose} className="hidden sm:block px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-sm font-semibold">Done{selectedCodes.length ? ` (${selectedCodes.length})` : ""}</button>}
       </div>
-      <div className="p-3 border-b border-slate-100 shrink-0">
+      {(!entryFields || browsing) && <div className="p-3 border-b border-slate-100 shrink-0">
         <div className="relative">
           <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search code or description"
             className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 focus:outline-none focus:ring-2 focus:ring-slate-300" />
         </div>
       </div>
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch]">
+      }
+      <div key={entryFields && !browsing ? "entry" : "rules"} className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch]">
+        {entryFields && !browsing && <div className="p-4 space-y-4">
+          <h3 className="font-bold">Rules cited</h3>
+          {selectedRules.map(rule => <section key={rule.code} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 space-y-3">
+            <div className="flex items-start justify-between gap-3"><p><b className="font-mono">{fmtRule(rule.code)}</b> {rule.desc}</p><button type="button" aria-label={`Remove ${fmtRule(rule.code)}`} className="min-h-[44px] px-2 text-red-700 dark:text-red-300" onClick={()=>onPickRule(rule.code,rule.desc)}>Remove</button></div>
+            {showRuleTypes && <label className="block text-sm">Violation type<select aria-label={`Violation type for ${fmtRule(rule.code)}`} value={rule.type} onChange={e=>onSetRuleType(rule.code,e.target.value)} className="ml-2 min-h-[44px] rounded-lg border bg-white dark:bg-slate-900 px-3"><option value="minor">Minor</option><option value="major">Major</option></select></label>}
+            {ruleDetails && <RuleViolationDetails code={rule.code} details={ruleDetails} onChange={onSetRuleDetails}/>}
+          </section>)}
+          <button type="button" onClick={()=>{setQ("");setBrowsing(true);}} className="min-h-[44px] w-full rounded-lg border border-dashed border-slate-300 dark:border-slate-600 px-3 py-2 font-semibold">{selectedCodes.length ? "Add or change rules" : "Select rules"}</button>
+          {entryFields}
+        </div>}
+        {(!entryFields || browsing) && <>
         {showCustom && (
-          <button onClick={() => onPickCustom(uq.replace(/[<>]/g, ""))} className="w-full text-left px-4 py-3 border-b border-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700 dark:bg-slate-900">
+          <button onClick={() => {onPickCustom(uq.replace(/[<>]/g, ""));if(entryFields)setBrowsing(false);}} className="w-full text-left px-4 py-3 border-b border-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700 dark:bg-slate-900">
             <span className="font-mono font-bold text-slate-900 dark:text-slate-100">Use {fmtRule(uq)}</span>
             <span className="text-sm text-slate-500 dark:text-slate-400 ml-2">custom — not in the rulebook</span>
           </button>
@@ -6075,10 +6094,11 @@ function RulePicker({ ruleDetails, onSetRuleDetails, rules, knownRules, eventId,
             ))}
           </div>
         ))}
+        </>}
       </div>
-      <div className="shrink-0 border-t border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:hidden">
+      {entryFooter ? <div className="shrink-0 flex border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{entryFooter}</div> : <div className="shrink-0 border-t border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:hidden">
         <button type="button" onClick={onClose} className="w-full rounded-lg bg-slate-900 px-4 py-3 text-white dark:bg-slate-100 dark:text-slate-900 font-bold">Done{selectedCodes.length ? ` (${selectedCodes.length})` : ""}</button>
-      </div>
+      </div>}
     </div>, document.body
   );
 }
