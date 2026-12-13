@@ -59,3 +59,8 @@ test('selecting a rule scrolls its form into view without focusing the keyboard'
  const form=page.locator('[data-rule-form="SG10"]');await expect(form).toBeInViewport();await expect(page.getByLabel('Notes for SG10',{exact:true})).toBeInViewport();await expect(page.getByLabel('Notes for SG10',{exact:true})).not.toBeFocused();
  const top=await form.boundingBox();expect(top.y).toBeLessThan(page.viewportSize().height/2);
 });
+
+test('rule search clears after standard and custom selections while retaining selected rules',async({page})=>{
+ await mount(page,true,undefined,{phase:'qual',num:'9'});const search=page.getByPlaceholder('Search code or description');await search.fill('SG9');await page.getByRole('button',{name:'SG9 Protected goals',exact:true}).click();await expect(search).toHaveValue('');await expect(page.getByLabel('Notes for SG9',{exact:true})).toBeVisible();
+ await search.fill('CUSTOM');await page.getByRole('button',{name:/Use CUSTOM/}).click();await expect(search).toHaveValue('');await expect(page.getByLabel('Notes for CUSTOM',{exact:true})).toBeVisible();await expect(page.getByLabel('Notes for SG9',{exact:true})).toHaveCount(1);
+});

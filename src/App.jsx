@@ -6023,7 +6023,7 @@ function RulePicker({ ruleNotes={}, onSetRuleNote, entryFields, entryFooter, ent
     const next = [code, ...recentCodes.filter((c) => c !== code)].slice(0, 8);
     setRecentCodes(next); localStorage.setItem(`refosRecentRules:${eventId}`, JSON.stringify(next));
   };
-  const chooseRule = (r) => { if(entryFields&&!selectedCodes.includes(r.code))pendingRuleScroll.current=r.code;rememberRule(r.code); onPickRule(r.code, r.desc); };
+  const chooseRule = (r) => { if(entryFields&&!selectedCodes.includes(r.code))pendingRuleScroll.current=r.code;rememberRule(r.code); onPickRule(r.code, r.desc); setQ(""); };
   const filtered = query ? all.filter((r) => r.code.toUpperCase().includes(uq) || (r.desc || "").toUpperCase().includes(uq)) : all;
   const groups = [];
   if (!query) {
@@ -6059,7 +6059,7 @@ function RulePicker({ ruleNotes={}, onSetRuleNote, entryFields, entryFooter, ent
       </div>
       <div ref={ruleScrollRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch]">
         {showCustom && (
-          <button onClick={() => {const code=uq.replace(/[<>]/g, "");if(entryFields&&!selectedCodes.includes(code))pendingRuleScroll.current=code;onPickCustom(code);}} className="w-full text-left px-4 py-3 border-b border-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700 dark:bg-slate-900">
+          <button onClick={() => {const code=uq.replace(/[<>]/g, "");if(entryFields&&!selectedCodes.includes(code))pendingRuleScroll.current=code;onPickCustom(code);setQ("");}} className="w-full text-left px-4 py-3 border-b border-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700 dark:bg-slate-900">
             <span className="font-mono font-bold text-slate-900 dark:text-slate-100">Use {fmtRule(uq)}</span>
             <span className="text-sm text-slate-500 dark:text-slate-400 ml-2">custom — not in the rulebook</span>
           </button>
