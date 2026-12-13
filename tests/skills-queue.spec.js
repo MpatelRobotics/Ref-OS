@@ -5,10 +5,10 @@ async function mount(page,admin=false){
 test('field toggle marks available and manager acknowledgment returns it to busy without joining',async({page})=>{
  await mount(page);await expect(page.getByRole('button',{name:'Join field',exact:true})).toHaveCount(0);
  const toggle=page.getByRole('switch',{name:'Available · Skills 1',exact:true});await toggle.click();await expect(toggle).toBeChecked();await expect(toggle).toBeDisabled();await expect(toggle).toBeEnabled({timeout:5000});
- await page.getByRole('button',{name:'Manage skills line',exact:true}).click();await page.getByRole('button',{name:'Not sent · keep available',exact:true}).click();await expect(toggle).toBeChecked();
- await expect(page.getByLabel('Team number',{exact:true})).toHaveCount(0);await page.getByRole('button',{name:'Team sent',exact:true}).click();await expect(toggle).not.toBeChecked();
+ await page.getByRole('tab',{name:'Manage skills line',exact:true}).click();await page.getByRole('button',{name:'Not sent · keep available',exact:true}).click();await expect(page.getByRole('list',{name:'Available skills fields'}).getByRole('listitem')).toHaveCount(1);
+ await expect(page.getByLabel('Team number',{exact:true})).toHaveCount(0);await page.getByRole('button',{name:'Team sent',exact:true}).click();
  await expect(page.getByText('No fields are available. Wait for a referee to mark a field ready.')).toBeVisible();
- await toggle.click();await expect(toggle).toBeChecked();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.getByRole('tab',{name:'Field controls',exact:true}).click();await expect(toggle).not.toBeChecked();await toggle.click();await expect(toggle).toBeChecked();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 test('available fields remain ready until acknowledged, ordered by waiting time',async({page})=>{
  await page.goto('/');const result=await page.evaluate(async()=>{const {readySkillsFields}=await import('/src/skillsQueue.js');const now=Date.now();return readySkillsFields([{field_name:'Stale',status:'available',heartbeat:new Date(now-100000).toISOString(),available_since:new Date(now-100000).toISOString()},{field_name:'New',status:'available',heartbeat:new Date(now).toISOString(),available_since:new Date(now-1000).toISOString()},{field_name:'Old',status:'available',heartbeat:new Date(now).toISOString(),available_since:new Date(now-5000).toISOString()},{field_name:'Sent',status:'sent',heartbeat:new Date(now).toISOString()}],now).map(f=>f.field_name);});expect(result).toEqual(['Stale','Old','New']);
@@ -16,10 +16,10 @@ test('available fields remain ready until acknowledged, ordered by waiting time'
 
 test('manager sound plays once for a new available field and stays quiet on refresh',async({page})=>{
  await page.addInitScript(()=>{window.tones=0;window.AudioContext=class{state='running';currentTime=0;destination={};async resume(){}async close(){}createOscillator(){window.tones++;return {frequency:{},connect(){},disconnect(){},start(){},stop(){}};}createGain(){return {gain:{setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){},disconnect(){}};}};});
- await mount(page);await page.getByRole('button',{name:'Manage skills line',exact:true}).click();await page.getByRole('button',{name:'Enable sound alerts',exact:true}).click();
+ await mount(page);await page.getByRole('tab',{name:'Manage skills line',exact:true}).click();await page.getByRole('button',{name:'Enable sound alerts',exact:true}).click();
  await expect.poll(()=>page.evaluate(()=>window.tones)).toBe(2);
  await page.evaluate(()=>window.makeReady());await page.getByRole('button',{name:'Refresh',exact:true}).click();await expect.poll(()=>page.evaluate(()=>window.tones)).toBe(4);
- await page.getByRole('button',{name:'Refresh',exact:true}).click();await expect(page.getByText('Skills 2',{exact:true})).toHaveCount(2);expect(await page.evaluate(()=>window.tones)).toBe(4);
+ await page.getByRole('button',{name:'Refresh',exact:true}).click();await expect(page.getByText('Skills 2',{exact:true})).toHaveCount(1);expect(await page.evaluate(()=>window.tones)).toBe(4);
  await page.getByRole('button',{name:'Sound alerts on · Turn off',exact:true}).click();await page.evaluate(()=>window.makeReady());await page.getByRole('button',{name:'Refresh',exact:true}).click();expect(await page.evaluate(()=>window.tones)).toBe(4);
 });
 
@@ -42,8 +42,15 @@ test('admin can cancel or confirm field removal; referees cannot see removal con
 });
 
 test('manager sees every available field and can dispatch to a chosen field independently',async({page})=>{
- await mount(page);await page.evaluate(()=>window.makeSeveralReady());await page.getByRole('button',{name:'Refresh',exact:true}).click();await page.getByRole('button',{name:'Manage skills line',exact:true}).click();
+ await mount(page);await page.evaluate(()=>window.makeSeveralReady());await page.getByRole('button',{name:'Refresh',exact:true}).click();await page.getByRole('tab',{name:'Manage skills line',exact:true}).click();
  const list=page.getByRole('list',{name:'Available skills fields',exact:true});await expect(list.getByRole('listitem')).toHaveCount(2);await expect(list.getByRole('heading')).toHaveText(['Skills 1','Skills 2']);
  await list.getByRole('listitem',{name:'Skills 2',exact:true}).getByRole('button',{name:'Team sent',exact:true}).click();await expect(list.getByRole('listitem')).toHaveCount(1);await expect(list.getByRole('heading')).toHaveText(['Skills 1']);
  const calls=await page.evaluate(()=>window.calls.filter(c=>c.a==='sent'));expect(calls).toHaveLength(1);expect(calls[0].field).toBe('Skills 2');
+});
+
+test('field controls and skills line have separate tab panels with keyboard navigation',async({page})=>{
+ await mount(page,true);const fields=page.getByRole('tab',{name:'Field controls',exact:true}),manager=page.getByRole('tab',{name:'Manage skills line',exact:true});
+ await expect(fields).toHaveAttribute('aria-selected','true');await expect(page.getByRole('switch')).toHaveCount(1);await expect(page.getByRole('heading',{name:'Next available fields',exact:true})).toHaveCount(0);
+ await fields.focus();await page.keyboard.press('ArrowRight');await expect(manager).toBeFocused();await expect(manager).toHaveAttribute('aria-selected','true');await expect(page.getByRole('switch')).toHaveCount(0);await expect(page.getByRole('button',{name:'Add field',exact:true})).toHaveCount(0);await expect(page.getByRole('tabpanel')).toHaveAccessibleName('Manage skills line');
+ await page.keyboard.press('ArrowLeft');await expect(fields).toBeFocused();await expect(page.getByRole('tabpanel')).toHaveAccessibleName('Field controls');await expect(page.getByRole('switch')).toHaveCount(1);
 });
