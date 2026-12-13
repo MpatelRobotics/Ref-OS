@@ -5803,7 +5803,7 @@ function LogModal({ requiredRobotPhotos, isIQ = false, practice = false, teams, 
                   <button onClick={() => setPhotos((ps) => ps.filter((_, j) => j !== i))} className="absolute -top-1.5 -right-1.5 bg-slate-900 text-white rounded-full p-0.5"><X size={13} /></button>
                 </div>
               ))}
-              {keepKeys.length + photos.length < 6 && (<button type="button" aria-label="Add violation photos" onClick={() => fileRef.current?.click()} className="w-20 h-20 rounded-lg border-2 border-dashed border-slate-300 dark:border-slate-600 grid place-items-center text-slate-400 hover:border-slate-400 hover:text-slate-500 dark:text-slate-400"><Camera size={22} /></button>)}
+              {keepKeys.length + photos.length < 6 && (<button type="button" aria-label="Add violation photos" onClick={() => fileRef.current?.click()} className="w-11 h-11 rounded-lg border-2 border-dashed border-slate-300 dark:border-slate-600 grid place-items-center text-slate-400 hover:border-slate-400 hover:text-slate-500 dark:text-slate-400"><Camera size={18} /></button>)}
               <input ref={fileRef} aria-label="Violation photos" type="file" accept="image/*" capture="environment" multiple hidden onChange={(e) => { addPhotos(e.target.files); e.target.value = ""; }} />
             </div>
           </div>
