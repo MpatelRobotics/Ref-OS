@@ -5997,7 +5997,6 @@ function RuleViolationDetails({code,details,onChange}) { return <>
 
 /* ============================ RULE PICKER ============================ */
 function RulePicker({ ruleNotes={}, onSetRuleNote, entryFields, entryFooter, entryTitle, ruleDetails, onSetRuleDetails, rules, knownRules, eventId, selectedCodes = [], selectedRules = [], showRuleTypes = true, onSetRuleType, onPickRule, onPickCustom, onClose }) {
-  const [browsing, setBrowsing] = useState(true);
   const [q, setQ] = useState("");
   const [favoriteCodes, setFavoriteCodes] = useState(() => { try { return JSON.parse(localStorage.getItem(`refosRuleFavorites:${eventId}`) || "[]"); } catch { return []; } });
   const [recentCodes, setRecentCodes] = useState(() => { try { return JSON.parse(localStorage.getItem(`refosRecentRules:${eventId}`) || "[]"); } catch { return []; } });
@@ -6031,6 +6030,10 @@ function RulePicker({ ruleNotes={}, onSetRuleNote, entryFields, entryFooter, ent
     if (!(r.category in idx)) { idx[r.category] = groups.length; groups.push({ cat: r.category, items: [] }); }
     groups[idx[r.category]].items.push(r);
   }
+  if(entryFields && selectedCodes.length){
+    for(const group of groups)group.items=group.items.filter(rule=>!selectedCodes.includes(rule.code));
+    groups.unshift({cat:'Selected rules',selected:true,items:selectedRules.map(rule=>byCode.get(rule.code)||{...rule,category:'Custom'})});
+  }
   const exact = all.some((r) => r.code.toUpperCase() === uq);
   const showCustom = query && !exact;
   return createPortal(
@@ -6040,27 +6043,14 @@ function RulePicker({ ruleNotes={}, onSetRuleNote, entryFields, entryFooter, ent
         <h2 className="font-bold text-slate-900 dark:text-slate-100 flex-1">{entryTitle || "Cite rules"}</h2>
         {!entryFooter && <button type="button" onClick={onClose} className="hidden sm:block px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-sm font-semibold">Done{selectedCodes.length ? ` (${selectedCodes.length})` : ""}</button>}
       </div>
-      {(!entryFields || browsing) && <div className="p-3 border-b border-slate-100 shrink-0">
+      <div className="p-3 border-b border-slate-100 shrink-0">
         <div className="relative">
           <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search code or description"
             className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 focus:outline-none focus:ring-2 focus:ring-slate-300" />
         </div>
       </div>
-      }
-      <div key={entryFields && !browsing ? "entry" : "rules"} className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch]">
-        {entryFields && !browsing && <div className="p-4 space-y-4">
-          <h3 className="font-bold">Rules cited</h3>
-          {selectedRules.map(rule => <section key={rule.code} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 space-y-3">
-            <div className="flex items-start justify-between gap-3"><p><b className="font-mono">{fmtRule(rule.code)}</b> {rule.desc}</p><button type="button" aria-label={`Remove ${fmtRule(rule.code)}`} className="min-h-[44px] px-2 text-red-700 dark:text-red-300" onClick={()=>onPickRule(rule.code,rule.desc)}>Remove</button></div>
-            {showRuleTypes && <label className="block text-sm">Violation type<select aria-label={`Violation type for ${fmtRule(rule.code)}`} value={rule.type} onChange={e=>onSetRuleType(rule.code,e.target.value)} className="ml-2 min-h-[44px] rounded-lg border bg-white dark:bg-slate-900 px-3"><option value="minor">Minor</option><option value="major">Major</option></select></label>}
-            {ruleDetails && <RuleViolationDetails code={rule.code} details={ruleDetails} onChange={onSetRuleDetails}/>}
-            <label className="block text-sm font-semibold">Notes for {fmtRule(rule.code)}<textarea aria-label={`Notes for ${fmtRule(rule.code)}`} value={ruleNotes[rule.code] || ""} onChange={e=>onSetRuleNote(rule.code,e.target.value)} rows={3} placeholder="What happened for this rule?" className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-normal"/></label>
-          </section>)}
-          <button type="button" onClick={()=>{setQ("");setBrowsing(true);}} className="min-h-[44px] w-full rounded-lg border border-dashed border-slate-300 dark:border-slate-600 px-3 py-2 font-semibold">{selectedCodes.length ? "Add or change rules" : "Select rules"}</button>
-          {entryFields}
-        </div>}
-        {(!entryFields || browsing) && <>
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch]">
         {showCustom && (
           <button onClick={() => {onPickCustom(uq.replace(/[<>]/g, ""));}} className="w-full text-left px-4 py-3 border-b border-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700 dark:bg-slate-900">
             <span className="font-mono font-bold text-slate-900 dark:text-slate-100">Use {fmtRule(uq)}</span>
@@ -6068,7 +6058,7 @@ function RulePicker({ ruleNotes={}, onSetRuleNote, entryFields, entryFooter, ent
           </button>
         )}
         {groups.length === 0 && !showCustom && <p className="text-center text-slate-400 py-10">No rules match.</p>}
-        {groups.map((g) => (
+        {groups.filter(g=>g.items.length).map((g) => (
           <div key={g.cat}>
             <div className="sticky top-0 bg-slate-100 dark:bg-slate-700 px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{g.cat}</div>
             {g.items.map((r) => (
@@ -6085,13 +6075,14 @@ function RulePicker({ ruleNotes={}, onSetRuleNote, entryFields, entryFooter, ent
                   <Star size={17} fill={favoriteCodes.includes(r.code) ? "currentColor" : "none"} />
                 </button>
                 {ruleDetails&&selectedCodes.includes(r.code)&&['SG9','SG10'].includes(r.code)&&groups.find(group=>group.items.some(item=>item.code===r.code))?.cat===g.cat&&<div className="w-full px-4 pb-3"><RuleViolationDetails code={r.code} details={ruleDetails} onChange={onSetRuleDetails}/></div>}
+                {entryFields && g.selected && <label className="block w-full px-4 pb-3 text-sm font-semibold">Notes for {fmtRule(r.code)}<textarea aria-label={`Notes for ${fmtRule(r.code)}`} value={ruleNotes[r.code] || ""} onChange={e=>onSetRuleNote(r.code,e.target.value)} rows={2} placeholder="What happened for this rule?" className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-normal"/></label>}
               </div>
             ))}
+            {g.selected && <div className="border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-4">{entryFields}</div>}
           </div>
         ))}
-        </>}
       </div>
-      {entryFooter ? <div className="shrink-0 flex border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{browsing ? <div className="flex w-full gap-2"><button type="button" disabled={!selectedCodes.length} onClick={()=>setBrowsing(false)} className="flex-1 rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-3 font-bold text-slate-900 dark:text-slate-100 disabled:opacity-40">Continue{selectedCodes.length ? ` (${selectedCodes.length})` : ""}</button>{entryFooter}</div> : entryFooter}</div> : <div className="shrink-0 border-t border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:hidden">
+      {entryFooter ? <div className="shrink-0 flex border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{entryFooter}</div> : <div className="shrink-0 border-t border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:hidden">
         <button type="button" onClick={onClose} className="w-full rounded-lg bg-slate-900 px-4 py-3 text-white dark:bg-slate-100 dark:text-slate-900 font-bold">Done{selectedCodes.length ? ` (${selectedCodes.length})` : ""}</button>
       </div>}
     </div>, document.body

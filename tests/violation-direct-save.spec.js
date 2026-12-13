@@ -10,41 +10,41 @@ async function mount(page,scoped=true,teams=[{number:"1069A",name:"Team"}],prese
 
 test('save rule details, notes and photos directly without Done, retaining draft across rule changes',async({page},testInfo)=>{
  await mount(page);await page.getByRole('button',{name:'Select rules',exact:true}).click();
- await page.getByRole('button',{name:'SG9 Protected goals',exact:true}).click();await page.getByRole('button',{name:/^Continue/}).click();
+ await page.getByRole('button',{name:'SG9 Protected goals',exact:true}).click();
  await expect(page.getByRole('button',{name:/^Done/})).toHaveCount(0);
  await page.getByLabel('What happened?',{exact:true}).selectOption('Touch');
  await page.getByLabel('SG9: How many touched?').fill('3');await page.getByLabel('Notes for SG9',{exact:true}).fill('SG9 observation\nRef spoke to driver');
  await page.getByPlaceholder(/What happened, where/).fill('Observed from the blue side');
  await page.getByLabel('Violation photos',{exact:true}).setInputFiles({name:'robot.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/6l8AAAAASUVORK5CYII=','base64')});
  await expect(page.getByAltText('robot',{exact:true})).toHaveCount(1);
- await page.getByRole('button',{name:'Add or change rules',exact:true}).click();
+ 
  await page.getByPlaceholder('Search code or description').fill('SG10');
- await page.getByRole('button',{name:'SG10 Neutral goals',exact:true}).click();await page.getByRole('button',{name:/^Continue/}).click();
+ await page.getByRole('button',{name:'SG10 Neutral goals',exact:true}).click();
  await expect(page.getByPlaceholder(/What happened, where/)).toHaveValue('Observed from the blue side');
- await page.getByRole('combobox',{name:'Violation type for SG10',exact:true}).selectOption('major');await page.getByLabel('Notes for SG10',{exact:true}).fill('SG10 observation');
+ await page.getByRole('group',{name:'Violation type for SG10',exact:true}).getByRole('button',{name:'Major',exact:true}).click();await page.getByLabel('Notes for SG10',{exact:true}).fill('SG10 observation');
  await expect(page.getByLabel('What happened?',{exact:true})).toHaveValue('Touch');
  const save=page.getByRole('button',{name:'Save violation',exact:true});await expect(save).toBeEnabled();const box=await save.boundingBox();expect(box.y+box.height).toBeLessThanOrEqual(page.viewportSize().height);await page.screenshot({path:testInfo.outputPath('direct-violation-entry.png')});await save.click();
  const saved=await page.evaluate(()=>window.saved);expect(saved.code).toBe('SG9 | SG10');expect(saved.notes).toContain('Observed from the blue side');expect(saved.notes).toContain('[SG9] Touch; count: 3');expect(saved.photos).toHaveLength(1);expect(saved.ruleGroups.map(r=>r.type)).toEqual(['minor','major']);expect(saved.ruleGroups[0].notes).toContain('SG9 observation');expect(saved.ruleGroups[0].notes).not.toContain('SG10 observation');expect(saved.ruleGroups[1].notes).toContain('SG10 observation');expect(saved.ruleGroups[1].notes).not.toContain('SG9 observation');
 });
 test('removing a selected rule disables save and back preserves the remaining draft',async({page})=>{
- await mount(page);await page.getByRole('button',{name:'Select rules',exact:true}).click();await page.getByRole('button',{name:'SG9 Protected goals',exact:true}).click();await page.getByRole('button',{name:/^Continue/}).click();
- await page.getByPlaceholder(/What happened, where/).fill('Draft');await page.getByRole('button',{name:'Remove SG9',exact:true}).click();await expect(page.getByRole('button',{name:'Save violation',exact:true})).toBeDisabled();
+ await mount(page);await page.getByRole('button',{name:'Select rules',exact:true}).click();await page.getByRole('button',{name:'SG9 Protected goals',exact:true}).click();
+ await page.getByPlaceholder(/What happened, where/).fill('Draft');await page.getByRole('button',{name:/SG9 Protected goals/}).click();await expect(page.getByRole('button',{name:'Save violation',exact:true})).toBeDisabled();
  await page.getByRole('button',{name:'Back',exact:true}).click();await expect(page.getByPlaceholder(/What happened, where/)).toHaveValue('Draft');await expect(page.getByRole('button',{name:'Save violation',exact:true})).toBeDisabled();
 });
 
 test('match team log opens rule selection immediately without the global Type section',async({page})=>{
  await mount(page,true,undefined,{phase:'qual',num:'9'});await expect(page.getByPlaceholder('Search code or description')).toBeVisible();
  await expect(page.getByRole('button',{name:'minor',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'inspection',exact:true})).toHaveCount(0);
- await page.getByRole('button',{name:'SG9 Protected goals',exact:true}).click();await page.getByRole('button',{name:/^Continue/}).click();await expect(page.getByLabel('Notes for SG9',{exact:true})).toBeVisible();await page.getByRole('combobox',{name:'Violation type for SG9',exact:true}).selectOption('major');await page.getByRole('button',{name:'Save violation',exact:true}).click();
+ await page.getByRole('button',{name:'SG9 Protected goals',exact:true}).click();await expect(page.getByLabel('Notes for SG9',{exact:true})).toBeVisible();await page.getByRole('group',{name:'Violation type for SG9',exact:true}).getByRole('button',{name:'Major',exact:true}).click();await page.getByRole('button',{name:'Save violation',exact:true}).click();
  const saved=await page.evaluate(()=>window.saved);expect(saved.type).toBe('major');expect(saved.team).toBe('1069A');expect(saved.match).toEqual({phase:'qual',num:'9'});
 });
 
-test('select several rules and severity before continuing once to their notes',async({page})=>{
- await mount(page,true,undefined,{phase:'qual',num:'9'});const next=page.getByRole('button',{name:/^Continue/});await expect(next).toBeDisabled();
- await page.getByRole('button',{name:'SG9 Protected goals',exact:true}).click();await expect(page.getByPlaceholder('Search code or description')).toBeVisible();await expect(page.getByLabel('Notes for SG9',{exact:true})).toHaveCount(0);
- await page.getByPlaceholder('Search code or description').fill('SG10');await page.getByRole('button',{name:'SG10 Neutral goals',exact:true}).click();await page.getByRole('group',{name:'Violation type for SG10',exact:true}).getByRole('button',{name:'Major',exact:true}).click();
- await expect(next).toHaveText('Continue (2)');await next.click();await expect(page.getByLabel('Notes for SG9',{exact:true})).toBeVisible();await expect(page.getByLabel('Notes for SG10',{exact:true})).toBeVisible();await expect(page.getByRole('combobox',{name:'Violation type for SG10',exact:true})).toHaveValue('major');
- await page.getByRole('button',{name:'Save violation',exact:true}).click();expect((await page.evaluate(()=>window.saved)).code).toBe('SG9 | SG10');
+test('multiple rule notes, severity and photos remain in rule selection without Continue',async({page})=>{
+ await mount(page,true,undefined,{phase:'qual',num:'9'});await expect(page.getByRole('button',{name:/^Continue/})).toHaveCount(0);
+ await page.getByRole('button',{name:'SG9 Protected goals',exact:true}).click();await page.getByLabel('Notes for SG9',{exact:true}).fill('First rule note');
+ await page.getByPlaceholder('Search code or description').fill('SG10');await page.getByRole('button',{name:'SG10 Neutral goals',exact:true}).click();await page.getByLabel('Notes for SG10',{exact:true}).fill('Second rule note');
+ await page.getByRole('group',{name:'Violation type for SG10',exact:true}).getByRole('button',{name:'Major',exact:true}).click();await expect(page.getByLabel('Notes for SG9',{exact:true})).toHaveValue('First rule note');await expect(page.getByLabel('Violation photos',{exact:true})).toHaveCount(1);
+ await page.getByRole('button',{name:'Save violation',exact:true}).click();const saved=await page.evaluate(()=>window.saved);expect(saved.code).toBe('SG9 | SG10');expect(saved.ruleGroups[0].notes).toContain('First rule note');expect(saved.ruleGroups[1].notes).toContain('Second rule note');
 });
 
 test('save multiple rules straight from selection when notes and photos are unnecessary',async({page})=>{

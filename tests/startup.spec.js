@@ -10,7 +10,7 @@ async function keypadLogin(page,code='1A23'){await openEvent(page);await page.ge
 async function finishName(page,first='Alex',last='Referee'){
  await page.getByPlaceholder('e.g. Maharshi').fill(first);await page.getByPlaceholder('Required for exports').nth(0).fill(first);await page.getByPlaceholder('Required for exports').nth(1).fill(last);await page.getByRole('button',{name:'Start logging',exact:true}).click();await page.getByRole('button',{name:'Close Quick Start'}).click();
 }
-async function selectRule(page){await page.getByRole('button',{name:'Select rules',exact:true}).click();await page.getByPlaceholder('Search code or description').fill('SG1');await page.getByRole('button',{name:'<SG1> Starting a Match',exact:true}).click();await page.getByRole('button',{name:/^Continue/}).click();}
+async function selectRule(page){await page.getByRole('button',{name:'Select rules',exact:true}).click();await page.getByPlaceholder('Search code or description').fill('SG1');await page.getByRole('button',{name:'<SG1> Starting a Match',exact:true}).click();}
 async function loginAdmin(page){await keypadLogin(page);await finishName(page,'Admin','Tester');await page.getByRole('button',{name:'Teams',exact:true}).click();}
 test('landing explains the app and event selection opens access screen',async({page})=>{await page.goto('/');await expect(page.getByRole('main',{name:'About Ref-OS'})).toBeVisible();await openEvent(page);await expect(page.getByRole('textbox',{name:'Event access code',exact:true})).toBeVisible();});
 
