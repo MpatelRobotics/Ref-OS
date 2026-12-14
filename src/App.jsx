@@ -1474,6 +1474,7 @@ const EventSelector = ({ events, loading, error, onChoose, onCreated, onReload, 
     program,
     groups: groupEventsByState(selectorEvents.filter(event => (event.competitionProgram || "v5") === program)),
   })).filter(section => section.groups.length);
+  const directoryEventCount=new Set(programs.flatMap(section=>section.groups.flatMap(group=>group.events.map(event=>event.id)))).size;
   const selectorGroups = programs.flatMap(({ program, groups }) =>
     groups.map(group => ({ ...group, key: program + ":" + group.name }))
   );
@@ -1620,6 +1621,7 @@ const EventSelector = ({ events, loading, error, onChoose, onCreated, onReload, 
       {developerPage && developerSession.error && <p role="alert" className="mb-3 text-sm text-red-700 dark:text-red-300">{developerSession.error}</p>}
       {developerPage && developerSession.checking ? <p className="py-4 text-center">Checking developer sign-in...</p> : developerPage && !developerPageUnlocked ? <DeveloperPageLock events={events} onUnlock={developerSession.unlock}/> : <>
       {developerPage && <>
+      {!loading&&!error&&<p aria-label="Total events" className="mb-4 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 font-bold text-indigo-950 dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-100">{developerSession.scope==='NJ'?'Total NJ events':'Total events'}: {directoryEventCount}</p>}
       <a href="/" className="inline-flex items-center min-h-[44px] mb-3 font-semibold text-slate-600 dark:text-slate-300">Back to main page</a>
       <button type="button" disabled={developerSession.signingOut} onClick={async()=>{await developerSession.signOut();setLiveActivityOpen(false);setUniversalFeedbackOpen(false);}} className="mb-4 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-4 py-3 font-semibold disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800">{developerSession.signingOut?"Signing out...":"Sign Out"}</button>
       {developerSession.scope !== "NJ" && <>
@@ -1837,6 +1839,7 @@ const ConfigError = () => (
 function Tracker(props) {
   const eventId=props.initialEvent.id;
   const [view, setView] = useState(()=>{
+    if(new URLSearchParams(window.location.search).get("skillsDisplay")==="1" && !["judge","inspection","emcee"].includes(props.role))return "skills-queue";
     const saved=sessionStorage.getItem(`refosWorkspaceView:${eventId}`);
     return props.role==="judge"?"judging":props.role==="inspection"?"robots":["matches","teams","robots"].includes(saved)?saved:"matches";
   });
@@ -4931,7 +4934,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
         ) : openRobot ? (
           <RobotDetail isAIR={isAIR} key={`${eventId}:${leagueSessionId || ""}:${openRobot}`} eventId={eventId} sessionId={leagueSessionId} onReferenceSaved={row=>setRobotStartRows(current=>[...current.filter(item=>item.id!==row.id),row])} meName={meName} canEditAttendance={!isJudge&&!isEmcee&&!highlanderDemoLocked} requiredRobotPhotos={requiredRobotPhotos} isIQ={isIQ&&!isAIR} team={inspectionTeam(teams.find((t) => t.number === openRobot), robotStage, divisionId)} elimination={robotStage === "elimination"} onAddPhoto={(number,data,angle)=>addRobotPhoto(number,data,inspectionAngle(angle,robotStage,divisionId))} onRemovePhoto={removeRobotPhoto} onRemovePendingPhoto={removePendingRobotPhoto} onOpenPhoto={setLightbox} canTakePhotos={!isEmcee} canDeletePhotos={!isInspection && !isEmcee} />
         ) : view === "skills-queue" && !isInspection && !isJudge && !isEmcee ? (
-          <SkillsQueue members={eventMembers} onRefreshMembers={adminUnlocked?loadEventMembers:undefined} key={eventId} eventId={eventId} eventName={event?.name || "Current event"} meName={meName} canManage={adminUnlocked}/>
+          <SkillsQueue displayOnly={new URLSearchParams(window.location.search).get("skillsDisplay")==="1"} members={eventMembers} onRefreshMembers={adminUnlocked?loadEventMembers:undefined} key={eventId} eventId={eventId} eventName={event?.name || "Current event"} meName={meName} canManage={adminUnlocked}/>
         ) : view === "lost-found" ? (
           <LostFoundBoard embedded key={eventId} eventId={eventId} eventName={event?.name || "Current event"} meName={meName} canManage={adminUnlocked}/>
         ) : view === "matches" ? (
