@@ -1,3 +1,4 @@
+import {skillsClosingNotice} from '../skillsQueueClosing.js';
 import SkillsClosingNotice from './SkillsClosingNotice.jsx';
 import React,{useEffect,useRef,useState} from 'react';
 import {activeSkillsCall,skillsCallLabel} from '../skillsQueueCalls.js';
@@ -5,7 +6,11 @@ import {activeSkillsCall,skillsCallLabel} from '../skillsQueueCalls.js';
 // Monitor view deliberately shows only field calls, never staff names or controls.
 export default function SkillsQueueDisplay({eventName,connected,loading,call,closingNotice,clock,onClose}) {
  const screen=useRef(null),[fullscreenError,setFullscreenError]=useState('');
- const active=connected&&activeSkillsCall(call,clock);
+ const [displayClock,setDisplayClock]=useState(clock??Date.now()),clockAnchor=useRef({server:clock??Date.now(),local:Date.now()});
+ useEffect(()=>{clockAnchor.current={server:clock??Date.now(),local:Date.now()};setDisplayClock(clockAnchor.current.server);},[clock]);
+ useEffect(()=>{const timer=setInterval(()=>setDisplayClock(clockAnchor.current.server+Date.now()-clockAnchor.current.local),1000);return()=>clearInterval(timer);},[]);
+ const active=connected&&activeSkillsCall(call,displayClock);
+ const closing=skillsClosingNotice(closingNotice,displayClock),closingTakeover=connected&&!active&&!!(closing?.critical||closing?.closed);
  const [soundOn,setSoundOn]=useState(false),[soundError,setSoundError]=useState('');
  const audio=useRef(null),lastCall=useRef(call?.id?String(call.id):null);
  const chime=async()=>{
@@ -28,11 +33,11 @@ export default function SkillsQueueDisplay({eventName,connected,loading,call,clo
   {soundError&&<p role="alert" className="mt-3 text-amber-200">{soundError}</p>}
   {!soundOn&&!soundError&&<p className="mt-3 text-sm text-slate-400">Enable sound on this display for a chime with each new field call. Enabling plays a test chime.</p>}
   {fullscreenError&&<p role="status" className="mt-3 text-amber-200">{fullscreenError}</p>}
-  <div className={connected&&closingNotice?"mt-6 grid gap-6 lg:grid-cols-2 items-stretch":""}>
-  {connected&&closingNotice&&<SkillsClosingNotice value={closingNotice} clock={clock} dark/>}
-  <div role="status" aria-live="polite" className={`${connected&&closingNotice?"rounded-3xl border p-6 text-center sm:p-8 flex flex-col justify-center":"my-8 rounded-3xl border p-8 text-center sm:p-14"} ${active?'border-emerald-500 bg-emerald-950':'border-slate-700 bg-slate-900'}`}>
+  <div className={connected&&closingNotice?(closingTakeover?"mt-6":"mt-6 grid gap-6 lg:grid-cols-2 items-stretch"):""}>
+  {connected&&closingNotice&&<SkillsClosingNotice value={closingNotice} clock={displayClock} dark large={closingTakeover}/>}
+  {!closingTakeover&&<div role="status" aria-live="polite" className={`${connected&&closingNotice?"rounded-3xl border p-6 text-center sm:p-8 flex flex-col justify-center":"my-8 rounded-3xl border p-8 text-center sm:p-14"} ${active?'border-emerald-500 bg-emerald-950':'border-slate-700 bg-slate-900'}`}>
    {!connected?<><p className="text-2xl font-bold text-amber-300">{loading?'Connecting…':'Display connection lost'}</p><p className="mt-4 text-xl">Please wait for instructions from the skills line manager.</p></>:active?<><p className="text-2xl sm:text-4xl font-semibold text-emerald-200">Next team, please go to</p><p key={call.id} className="my-6 break-words text-5xl sm:text-8xl font-black leading-tight">{skillsCallLabel(call.field_name)}</p><p className="text-xl text-emerald-100">The next team in line may proceed.</p></>:<><p className="text-3xl sm:text-6xl font-black">Please wait here</p><p className="mt-6 text-xl sm:text-3xl text-slate-300">We’ll show your skills field when it’s your turn.</p></>}
-  </div>
+  </div>}
   </div>
  </section>;
 }

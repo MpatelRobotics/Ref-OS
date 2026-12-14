@@ -10,3 +10,8 @@ test('closing time uses the event time zone and changes at the exact closing ins
 test('countdown shows hours, minutes and seconds without going negative',()=>{
  assert.equal(formatSkillsClosingCountdown(3661),'01:01:01');assert.equal(formatSkillsClosingCountdown(1),'00:00:01');assert.equal(formatSkillsClosingCountdown(-2),'00:00:00');assert.equal(formatSkillsClosingCountdown(90000),'25:00:00');const value={closesAt:'2026-12-14T21:00:00Z',timeZone:'UTC'};assert.equal(skillsClosingNotice(value,Date.parse(value.closesAt)-1).remainingSeconds,1);assert.equal(skillsClosingNotice(value,Date.parse(value.closesAt)+1000).remainingSeconds,0);
 });
+
+test('closing warnings start strictly below five minutes and two minutes',()=>{
+ const value={closesAt:'2026-12-14T21:00:00Z',timeZone:'UTC'},end=Date.parse(value.closesAt);
+ assert.equal(skillsClosingNotice(value,end-300000).urgent,false);assert.equal(skillsClosingNotice(value,end-299000).urgent,true);assert.equal(skillsClosingNotice(value,end-120000).critical,false);assert.equal(skillsClosingNotice(value,end-119000).critical,true);assert.equal(skillsClosingNotice(value,end).critical,false);
+});
