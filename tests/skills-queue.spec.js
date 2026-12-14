@@ -88,3 +88,11 @@ test('server calling continues across queue tabs, hidden apps and an unmounted q
  await page.getByRole('tab',{name:'Field controls',exact:true}).click();await page.evaluate(()=>Object.defineProperty(document,'visibilityState',{configurable:true,get:()=> 'hidden'}));await page.clock.fastForward(15000);await expect.poll(()=>page.evaluate(()=>window.calls.filter(c=>c.a==='server_call').length)).toBe(2);
  await page.evaluate(()=>{window.unmountQueue();window.makeReady();});await page.clock.fastForward(15000);expect(await page.evaluate(()=>window.calls.filter(c=>c.a==='server_call').length)).toBe(3);
 });
+
+test('display chimes once per new call, including repeat calls to the same field, and can be muted',async({page})=>{
+ await page.addInitScript(()=>{window.displayTones=0;window.AudioContext=class{state='running';currentTime=0;destination={};async resume(){}async close(){}createOscillator(){window.displayTones++;return {frequency:{},connect(){},disconnect(){},start(){},stop(){}};}createGain(){return {gain:{setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){},disconnect(){}};}};});
+ await page.clock.install();await mount(page);await page.evaluate(()=>window.makeSeveralReady());await page.getByRole('button',{name:'Refresh',exact:true}).click();await page.getByRole('tab',{name:'Manage skills line',exact:true}).click();await page.getByRole('button',{name:'Start automatic calling',exact:true}).click();await page.getByRole('tab',{name:'Queue display',exact:true}).click();await page.getByRole('button',{name:'Enable sound',exact:true}).click();await expect.poll(()=>page.evaluate(()=>window.displayTones)).toBe(2);
+ await page.clock.fastForward(15000);await expect.poll(()=>page.evaluate(()=>window.displayTones)).toBe(4);await page.clock.fastForward(5000);expect(await page.evaluate(()=>window.displayTones)).toBe(4);
+ await page.evaluate(()=>window.makeReady());await page.clock.fastForward(15000);await expect.poll(()=>page.evaluate(()=>window.displayTones)).toBe(6);
+ await page.getByRole('button',{name:'Sound on · Mute',exact:true}).click();await page.evaluate(()=>window.makeReady());await page.clock.fastForward(15000);expect(await page.evaluate(()=>window.displayTones)).toBe(6);
+});
