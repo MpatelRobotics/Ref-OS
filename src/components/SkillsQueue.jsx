@@ -1,16 +1,20 @@
+import SkillsClosingNotice from './SkillsClosingNotice.jsx';
+import {localSkillsClosingTime,skillsClosingTimeToUTC} from '../skillsQueueClosing.js';
 import SkillsQueueDisplay from './SkillsQueueDisplay.jsx';
 import {skillsQueueCalls,activeSkillsCall,skillsCallLabel} from '../skillsQueueCalls.js';
 import React,{useEffect,useRef,useState} from 'react';
-import {loadSkillsQueue,updateSkillsQueue,readySkillsFields,configureSkillsField,setSkillsQueueAutomatic} from '../skillsQueue';
-const defaultService={load:loadSkillsQueue,update:updateSkillsQueue,configure:configureSkillsField,setAutomatic:setSkillsQueueAutomatic};
+import {loadSkillsQueue,updateSkillsQueue,readySkillsFields,configureSkillsField,setSkillsQueueAutomatic,setSkillsQueueClosing} from '../skillsQueue';
+const defaultService={load:loadSkillsQueue,update:updateSkillsQueue,configure:configureSkillsField,setAutomatic:setSkillsQueueAutomatic,setClosing:setSkillsQueueClosing};
 const button='min-h-11 rounded-xl border px-4 py-3 font-semibold disabled:opacity-50';
 const statusNames={closed:'Not staffed',busy:'Busy',available:'Available',sent:'Team on the way'};
 const actions={remove:'Field removed',configured:'Field configured',claim:'Joined field',available:'Field available',busy:'Field busy',release:'Field released',sent:'Team sent',not_sent:'Team not sent'};
-export default function SkillsQueue({eventId,eventName,meName,canManage=false,members=[],onRefreshMembers,displayOnly=false,service=defaultService}) {
+export default function SkillsQueue({eventId,eventName,meName,canManage=false,members=[],onRefreshMembers,displayOnly=false,eventTimezone=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',service=defaultService}) {
  const [board,setBoard]=useState({fields:[],activity:[]}),[mode,setMode]=useState(displayOnly?'display':'referee');
  const [error,setError]=useState(''),[busy,setBusy]=useState(false),[connected,setConnected]=useState(false),[loading,setLoading]=useState(true),[notice,setNotice]=useState(''),[clock,setClock]=useState(Date.now());
  const [removeKey,setRemoveKey]=useState('');
  const automatic=board.automaticCalling===true;
+ const [closingAt,setClosingAt]=useState(''),[closingDirty,setClosingDirty]=useState(false);
+ useEffect(()=>{if(!closingDirty)setClosingAt(board.closingNotice?.closesAt?localSkillsClosingTime(board.closingNotice.closesAt,eventTimezone):'');},[board.closingNotice?.closesAt,eventTimezone,closingDirty]);
  const [newField,setNewField]=useState(''),[newRef,setNewRef]=useState(''),[assignmentDraft,setAssignmentDraft]=useState({});
  const referees=members.filter(m=>['ref','admin'].includes(m.role));
  const [availableConfirmed,setAvailableConfirmed]=useState(false);
@@ -61,7 +65,12 @@ export default function SkillsQueue({eventId,eventName,meName,canManage=false,me
   try{await service.setAutomatic(eventId,!automatic,meName);setNotice(automatic?'Automatic calling stopped':'Automatic calling started');await refresh();}
   catch(e){setError(e.message);}finally{flight.current=false;setBusy(false);}
  };
- if(mode==='display')return <SkillsQueueDisplay eventName={eventName} connected={connected} loading={loading} call={lastCall} clock={clock} onClose={closeDisplay}/>;
+ const saveClosing=async(clear=false)=>{
+  if(flight.current)return;flight.current=true;++sequence.current;setBusy(true);setError('');
+  try{const timestamp=clear?null:skillsClosingTimeToUTC(closingAt,eventTimezone);await service.setClosing(eventId,timestamp,eventTimezone);await refresh();setClosingDirty(false);setNotice(clear?'Skills closing notice removed':'Skills closing notice saved');}
+  catch(e){setError(e.message);}finally{flight.current=false;setBusy(false);}
+ };
+ if(mode==='display')return <SkillsQueueDisplay eventName={eventName} connected={connected} loading={loading} call={lastCall} closingNotice={board.closingNotice} clock={clock} onClose={closeDisplay}/>;
  return <section className="mx-auto max-w-5xl space-y-5 p-4 pb-20" aria-label="Skills Queue">
   <header><h2 className="text-2xl font-bold">Skills Queue</h2><p className="text-slate-600 dark:text-slate-300">{eventName} · Shared across divisions and League sessions.</p><p className="mt-2 text-sm">Requires Ref-OS Cloud. Updates every 5 seconds while this tab is open. Keep this tab open to receive queue updates.</p></header>
   <div className="flex flex-wrap items-center gap-3">
@@ -70,11 +79,13 @@ export default function SkillsQueue({eventId,eventName,meName,canManage=false,me
    </div><button className={button} disabled={busy} onClick={refresh}>Refresh</button>
   </div>
   <p role="status" className="text-sm">{loading?'Loading fields…':connected?'Connected to Ref-OS Cloud':'Connection unconfirmed — do not send a team until refreshed.'}{notice&&` · ${notice}`}</p>
+  {connected&&<SkillsClosingNotice value={board.closingNotice} clock={clock}/>}
   {error&&<p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-red-900">{error}</p>}
   <div role="tabpanel" id={`skills-panel-${mode}`} aria-labelledby={`skills-tab-${mode}`} className="space-y-5">
   {mode==='manager'&&<div className="space-y-2"><button type="button" className={button} aria-pressed={soundOn} onClick={toggleSound}>{soundOn?'Sound alerts on · Turn off':'Enable sound alerts'}</button><p className="text-sm">Plays a chime when a field becomes available. Keep this tab visible and your device sound on. Enabling plays a test chime.</p>{soundError&&<p role="alert">{soundError}</p>}</div>}
   {mode==='referee'&&canManage&&<details className="rounded-2xl border bg-white p-5 dark:bg-slate-800"><summary className="min-h-11 cursor-pointer text-lg font-bold">Manage skills fields</summary><p className="mb-3 text-sm">Create fields and optionally label each one with its assigned referee. Referees use the field toggle when ready for a team.</p><form className="space-y-3" onSubmit={e=>{e.preventDefault();configure({field_name:newField.trim()},newRef);}}><label className="block">New skills field name<input required maxLength={100} value={newField} onChange={e=>setNewField(e.target.value)} className="mt-1 block min-h-11 w-full rounded-xl border bg-transparent p-3" placeholder="e.g. Skills Field 1"/></label><label className="block">Referee (optional)<select aria-label="Referee (optional)" value={newRef} onChange={e=>setNewRef(e.target.value)} className="mt-1 block min-h-11 w-full rounded-xl border bg-white p-3 dark:bg-slate-800">{refOptions}</select></label><div className="flex flex-wrap gap-2"><button className={button} disabled={busy||!connected||!newField.trim()}>Add field</button>{onRefreshMembers&&<button type="button" className={button} onClick={onRefreshMembers}>Refresh referees</button>}</div></form></details>}
   {mode==='manager'&&<div className="space-y-4 rounded-2xl border-2 border-indigo-300 bg-white p-5 dark:bg-slate-800">
+   {canManage&&<details className="rounded-xl border border-slate-200 dark:border-slate-700 p-4"><summary className="min-h-11 cursor-pointer font-bold">Skills closing notice</summary><form className="mt-3 space-y-3" onSubmit={e=>{e.preventDefault();saveClosing();}}><label className="block text-sm font-semibold">Stop accepting new teams at<input aria-label="Stop accepting new teams at" type="datetime-local" required disabled={busy||!connected} value={closingAt} onChange={e=>{setClosingAt(e.target.value);setClosingDirty(true);}} className="mt-1 block min-h-11 w-full rounded-xl border bg-transparent p-3"/></label><p className="text-sm">Time zone: {eventTimezone}. This notice is shared across divisions and shown on the queue display. Teams already in line can still be called.</p><div className="flex flex-wrap gap-2"><button className={button} disabled={busy||!connected||!closingAt}>Save closing notice</button>{board.closingNotice&&<button type="button" className={button} disabled={busy||!connected} onClick={()=>saveClosing(true)}>Remove closing notice</button>}</div></form></details>}
    <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-lg font-bold">Call the next team</h3><button className={button} onClick={openDisplay}>Open display in new tab</button></div>
    <p>Call the next team to the field available longest. The call appears on the queue display and marks that field busy.</p>
    <div className="rounded-xl border border-indigo-200 p-4 space-y-2"><button type="button" className={`${button} ${automatic?'bg-red-700':'bg-emerald-700'} text-white`} disabled={!automatic&&(busy||!connected)} aria-pressed={automatic} onClick={toggleAutomatic}>{automatic?'Stop automatic calling':'Start automatic calling'}</button><p className="text-sm">{automatic?'Automatic calling is on. One ready field is called every 8 seconds; it pauses when no fields are ready.':'Automatic calling sends one team to each ready field, with 8 seconds between calls.'} Calling runs on the server, including when you switch tabs or minimize the app.</p></div>
