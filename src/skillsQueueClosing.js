@@ -5,7 +5,7 @@ export function skillsClosingTimeToUTC(value,zone) {
 }
 export function skillsClosingNotice(value,now=Date.now()) {
  if(!value?.closesAt||!Number.isFinite(Date.parse(value.closesAt)))return null;
- try{return {closed:now>=Date.parse(value.closesAt),remainingSeconds:Math.max(0,Math.ceil((Date.parse(value.closesAt)-now)/1000)),urgent:now<Date.parse(value.closesAt)&&Date.parse(value.closesAt)-now<300000,critical:now<Date.parse(value.closesAt)&&Date.parse(value.closesAt)-now<120000,when:new Intl.DateTimeFormat(undefined,{timeZone:value.timeZone||'UTC',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(value.closesAt))};}catch{return null;}
+ try{return {closed:now>=Date.parse(value.closesAt),remainingSeconds:Math.max(0,Math.ceil((Date.parse(value.closesAt)-now)/1000)),urgent:now<Date.parse(value.closesAt)&&Date.parse(value.closesAt)-now<300000,critical:now<Date.parse(value.closesAt)&&Date.parse(value.closesAt)-now<120000,finalMinute:now<Date.parse(value.closesAt)&&Date.parse(value.closesAt)-now<60000,when:new Intl.DateTimeFormat(undefined,{timeZone:value.timeZone||'UTC',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(value.closesAt))};}catch{return null;}
 }
 
 export function formatSkillsClosingCountdown(seconds) {

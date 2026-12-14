@@ -15,3 +15,8 @@ test('closing warnings start strictly below five minutes and two minutes',()=>{
  const value={closesAt:'2026-12-14T21:00:00Z',timeZone:'UTC'},end=Date.parse(value.closesAt);
  assert.equal(skillsClosingNotice(value,end-300000).urgent,false);assert.equal(skillsClosingNotice(value,end-299000).urgent,true);assert.equal(skillsClosingNotice(value,end-120000).critical,false);assert.equal(skillsClosingNotice(value,end-119000).critical,true);assert.equal(skillsClosingNotice(value,end).critical,false);
 });
+
+test('final minute starts strictly below sixty seconds',()=>{
+ const value={closesAt:'2026-12-14T21:00:00Z',timeZone:'UTC'},end=Date.parse(value.closesAt);
+ assert.equal(skillsClosingNotice(value,end-60000).finalMinute,false);assert.equal(skillsClosingNotice(value,end-59000).finalMinute,true);assert.equal(skillsClosingNotice(value,end).finalMinute,false);
+});
