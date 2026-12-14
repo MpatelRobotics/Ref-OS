@@ -15,3 +15,8 @@ export async function configureSkillsField(eventId,field,by,referee=null) {
  const {error}=await supabase.rpc('skills_queue_configure',{p_event:eventId,p_field:field.field_name,p_by:by,p_ref:referee||null,p_version:field.version??null});
  if(error)throw new Error(error.message);
 }
+
+export async function setSkillsQueueAutomatic(eventId,enabled,by) {
+ const {error}=await supabase.rpc('skills_queue_set_automatic',{p_event:eventId,p_enabled:enabled,p_by:by});
+ if(error)throw new Error(error.message);
+}

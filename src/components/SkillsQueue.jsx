@@ -1,8 +1,8 @@
 import SkillsQueueDisplay from './SkillsQueueDisplay.jsx';
 import {skillsQueueCalls,activeSkillsCall,skillsCallLabel} from '../skillsQueueCalls.js';
 import React,{useEffect,useRef,useState} from 'react';
-import {loadSkillsQueue,updateSkillsQueue,readySkillsFields,configureSkillsField} from '../skillsQueue';
-const defaultService={load:loadSkillsQueue,update:updateSkillsQueue,configure:configureSkillsField};
+import {loadSkillsQueue,updateSkillsQueue,readySkillsFields,configureSkillsField,setSkillsQueueAutomatic} from '../skillsQueue';
+const defaultService={load:loadSkillsQueue,update:updateSkillsQueue,configure:configureSkillsField,setAutomatic:setSkillsQueueAutomatic};
 const button='min-h-11 rounded-xl border px-4 py-3 font-semibold disabled:opacity-50';
 const statusNames={closed:'Not staffed',busy:'Busy',available:'Available',sent:'Team on the way'};
 const actions={remove:'Field removed',configured:'Field configured',claim:'Joined field',available:'Field available',busy:'Field busy',release:'Field released',sent:'Team sent',not_sent:'Team not sent'};
@@ -10,8 +10,7 @@ export default function SkillsQueue({eventId,eventName,meName,canManage=false,me
  const [board,setBoard]=useState({fields:[],activity:[]}),[mode,setMode]=useState(displayOnly?'display':'referee');
  const [error,setError]=useState(''),[busy,setBusy]=useState(false),[connected,setConnected]=useState(false),[loading,setLoading]=useState(true),[notice,setNotice]=useState(''),[clock,setClock]=useState(Date.now());
  const [removeKey,setRemoveKey]=useState('');
- const [automatic,setAutomatic]=useState(false),nextAutoAt=useRef(0),automaticTick=useRef(null);
- useEffect(()=>{if(mode!=='manager')setAutomatic(false);},[mode]);
+ const automatic=board.automaticCalling===true;
  const [newField,setNewField]=useState(''),[newRef,setNewRef]=useState(''),[assignmentDraft,setAssignmentDraft]=useState({});
  const referees=members.filter(m=>['ref','admin'].includes(m.role));
  const [availableConfirmed,setAvailableConfirmed]=useState(false);
@@ -35,7 +34,7 @@ export default function SkillsQueue({eventId,eventName,meName,canManage=false,me
   catch(e){if(live.current&&id===sequence.current){setError(e.message);setConnected(false);}}
   finally{if(live.current)setLoading(false);}
  };
- useEffect(()=>{live.current=true;refresh();const timer=setInterval(()=>{setClock(Date.now()+offset.current);if(!flight.current&&document.visibilityState==='visible')refresh();},5000);return()=>{live.current=false;++sequence.current;clearInterval(timer);};},[eventId,service]);
+ useEffect(()=>{live.current=true;refresh();const timer=setInterval(()=>{setClock(Date.now()+offset.current);if(!flight.current)refresh();},5000);return()=>{live.current=false;++sequence.current;clearInterval(timer);};},[eventId,service]);
  const ready=connected?readySkillsFields(board.fields,clock):[];
  const calls=skillsQueueCalls(board),lastCall=board.lastCall||calls[0];
  const openDisplay=()=>{const url=new URL(window.location.href);url.searchParams.set('event',eventId);url.searchParams.set('skillsDisplay','1');window.open(url.href,'_blank','noopener,noreferrer');};
@@ -53,18 +52,16 @@ export default function SkillsQueue({eventId,eventName,meName,canManage=false,me
  const refOptions=<><option value="">Unassigned</option>{referees.map(m=><option key={m.user_id} value={m.user_id}>{m.name||'Referee'} · {m.user_id.slice(-6)}</option>)}</>;
  const act=async(row,action)=>{
   if(flight.current)return;flight.current=true;++sequence.current;setBusy(true);setError('');setNotice('');
-  try{await service.update(eventId,row,action,meName);if(['sent','auto_sent'].includes(action))nextAutoAt.current=Date.now()+offset.current+15000;setNotice(`${['sent','auto_sent'].includes(action)?'Next team called':actions[action]} · ${row.field_name}`);if(action==='remove')setRemoveKey('');if(action==='available')setAvailableConfirmed(true);await refresh();}
-  catch(e){if(action==='auto_sent'&&e.message.includes('15-second call interval'))await refresh();else{setError(e.message);setConnected(false);if(action==='auto_sent')setAutomatic(false);}}
+  try{await service.update(eventId,row,action,meName);setNotice(`${['sent','auto_sent'].includes(action)?'Next team called':actions[action]} · ${row.field_name}`);if(action==='remove')setRemoveKey('');if(action==='available')setAvailableConfirmed(true);await refresh();}
+  catch(e){if(action==='auto_sent'&&e.message.includes('15-second call interval'))await refresh();else{setError(e.message);setConnected(false);}}
   finally{flight.current=false;setBusy(false);}
  };
- automaticTick.current=()=>{
-  const now=Date.now()+offset.current;setClock(now);
-  const last=Date.parse(lastCall?.created_at)||0;
-  if(mode!=='manager'||!connected||flight.current||document.visibilityState!=='visible'||!ready.length||now<Math.max(nextAutoAt.current,last+15000))return;
-  nextAutoAt.current=now+15000;void act(ready[0],'auto_sent');
+ const toggleAutomatic=async()=>{
+  if(flight.current)return;flight.current=true;++sequence.current;setBusy(true);setError('');
+  try{await service.setAutomatic(eventId,!automatic,meName);setNotice(automatic?'Automatic calling stopped':'Automatic calling started');await refresh();}
+  catch(e){setError(e.message);}finally{flight.current=false;setBusy(false);}
  };
- useEffect(()=>{if(!automatic)return;automaticTick.current();const timer=setInterval(()=>automaticTick.current(),1000);return()=>clearInterval(timer);},[automatic,eventId]);
- if(mode==='display')return <SkillsQueueDisplay eventName={eventName} connected={connected} loading={loading} call={lastCall} calls={calls} clock={clock} onClose={closeDisplay}/>;
+ if(mode==='display')return <SkillsQueueDisplay eventName={eventName} connected={connected} loading={loading} call={lastCall} clock={clock} onClose={closeDisplay}/>;
  return <section className="mx-auto max-w-5xl space-y-5 p-4 pb-20" aria-label="Skills Queue">
   <header><h2 className="text-2xl font-bold">Skills Queue</h2><p className="text-slate-600 dark:text-slate-300">{eventName} · Shared across divisions and League sessions.</p><p className="mt-2 text-sm">Requires Ref-OS Cloud. Updates every 5 seconds while this tab is open. Keep this tab open to receive queue updates.</p></header>
   <div className="flex flex-wrap items-center gap-3">
@@ -80,7 +77,7 @@ export default function SkillsQueue({eventId,eventName,meName,canManage=false,me
   {mode==='manager'&&<div className="space-y-4 rounded-2xl border-2 border-indigo-300 bg-white p-5 dark:bg-slate-800">
    <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-lg font-bold">Call the next team</h3><button className={button} onClick={openDisplay}>Open display in new tab</button></div>
    <p>Call the next team to the field available longest. The call appears on the queue display and marks that field busy.</p>
-   <div className="rounded-xl border border-indigo-200 p-4 space-y-2"><button type="button" className={`${button} ${automatic?'bg-red-700':'bg-emerald-700'} text-white`} disabled={!automatic&&(busy||!connected)} aria-pressed={automatic} onClick={()=>{nextAutoAt.current=0;setAutomatic(value=>!value);}}>{automatic?'Stop automatic calling':'Start automatic calling'}</button><p className="text-sm">{automatic?'Automatic calling is on. One ready field is called every 15 seconds; it pauses when no fields are ready.':'Automatic calling sends one team to each ready field, with 15 seconds between calls.'} Keep this manager tab visible.</p></div>
+   <div className="rounded-xl border border-indigo-200 p-4 space-y-2"><button type="button" className={`${button} ${automatic?'bg-red-700':'bg-emerald-700'} text-white`} disabled={!automatic&&(busy||!connected)} aria-pressed={automatic} onClick={toggleAutomatic}>{automatic?'Stop automatic calling':'Start automatic calling'}</button><p className="text-sm">{automatic?'Automatic calling is on. One ready field is called every 15 seconds; it pauses when no fields are ready.':'Automatic calling sends one team to each ready field, with 15 seconds between calls.'} Calling runs on the server, including when you switch tabs or minimize the app.</p></div>
    <button className={`${button} w-full bg-indigo-700 text-white text-xl`} disabled={busy||!connected||!ready.length||automatic} onClick={()=>ready[0]&&act(ready[0],'sent')}>Call next team{ready[0]?` → ${skillsCallLabel(ready[0].field_name)}`:''}</button>
    {connected&&activeSkillsCall(lastCall,clock)&&<p role="status" className="rounded-xl bg-emerald-50 p-4 text-lg font-bold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">Now calling: {skillsCallLabel(lastCall.field_name)}</p>}
    <h3 className="text-lg font-bold">Next available fields</h3>
