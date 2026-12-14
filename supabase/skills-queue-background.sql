@@ -26,7 +26,7 @@ begin
    if exists(select 1 from cron.job where jobname=queue_job_name) then perform cron.unschedule(queue_job_name); end if;
    return;
  end if;
- if exists(select 1 from skills_queue_activity where event_id=p_event and action='sent' and created_at>clock_timestamp()-interval '15 seconds') then return; end if;
+ if exists(select 1 from skills_queue_activity where event_id=p_event and action='sent' and created_at>clock_timestamp()-interval '8 seconds') then return; end if;
  select * into f from skills_queue_fields where event_id=p_event and status='available' order by available_since nulls last,field_name limit 1 for update;
  if not found then return; end if;
  update skills_queue_fields set status='busy',team='',available_since=null,heartbeat=now(),version=version+1 where event_id=p_event and field_key=f.field_key;
@@ -44,7 +44,7 @@ begin
  perform pg_advisory_xact_lock(hashtextextended('skills-call:'||p_event::text,0));
  insert into skills_queue_automation(event_id,enabled,enabled_by,submitted_by) values(p_event,p_enabled,auth.uid(),trim(p_by)) on conflict(event_id) do update set enabled=excluded.enabled,enabled_by=excluded.enabled_by,submitted_by=excluded.submitted_by,updated_at=now();
  if p_enabled then
-   perform cron.schedule(queue_job_name,'15 seconds',format('select public.skills_queue_call_ready(%L::uuid);',p_event));
+   perform cron.schedule(queue_job_name,'8 seconds',format('select public.skills_queue_call_ready(%L::uuid);',p_event));
    perform skills_queue_call_ready(p_event);
  elsif exists(select 1 from cron.job where jobname=queue_job_name) then
    perform cron.unschedule(queue_job_name);

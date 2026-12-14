@@ -53,7 +53,7 @@ export default function SkillsQueue({eventId,eventName,meName,canManage=false,me
  const act=async(row,action)=>{
   if(flight.current)return;flight.current=true;++sequence.current;setBusy(true);setError('');setNotice('');
   try{await service.update(eventId,row,action,meName);setNotice(`${['sent','auto_sent'].includes(action)?'Next team called':actions[action]} · ${row.field_name}`);if(action==='remove')setRemoveKey('');if(action==='available')setAvailableConfirmed(true);await refresh();}
-  catch(e){if(action==='auto_sent'&&e.message.includes('15-second call interval'))await refresh();else{setError(e.message);setConnected(false);}}
+  catch(e){if(action==='auto_sent'&&e.message.includes('8-second call interval'))await refresh();else{setError(e.message);setConnected(false);}}
   finally{flight.current=false;setBusy(false);}
  };
  const toggleAutomatic=async()=>{
@@ -77,7 +77,7 @@ export default function SkillsQueue({eventId,eventName,meName,canManage=false,me
   {mode==='manager'&&<div className="space-y-4 rounded-2xl border-2 border-indigo-300 bg-white p-5 dark:bg-slate-800">
    <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-lg font-bold">Call the next team</h3><button className={button} onClick={openDisplay}>Open display in new tab</button></div>
    <p>Call the next team to the field available longest. The call appears on the queue display and marks that field busy.</p>
-   <div className="rounded-xl border border-indigo-200 p-4 space-y-2"><button type="button" className={`${button} ${automatic?'bg-red-700':'bg-emerald-700'} text-white`} disabled={!automatic&&(busy||!connected)} aria-pressed={automatic} onClick={toggleAutomatic}>{automatic?'Stop automatic calling':'Start automatic calling'}</button><p className="text-sm">{automatic?'Automatic calling is on. One ready field is called every 15 seconds; it pauses when no fields are ready.':'Automatic calling sends one team to each ready field, with 15 seconds between calls.'} Calling runs on the server, including when you switch tabs or minimize the app.</p></div>
+   <div className="rounded-xl border border-indigo-200 p-4 space-y-2"><button type="button" className={`${button} ${automatic?'bg-red-700':'bg-emerald-700'} text-white`} disabled={!automatic&&(busy||!connected)} aria-pressed={automatic} onClick={toggleAutomatic}>{automatic?'Stop automatic calling':'Start automatic calling'}</button><p className="text-sm">{automatic?'Automatic calling is on. One ready field is called every 8 seconds; it pauses when no fields are ready.':'Automatic calling sends one team to each ready field, with 8 seconds between calls.'} Calling runs on the server, including when you switch tabs or minimize the app.</p></div>
    <button className={`${button} w-full bg-indigo-700 text-white text-xl`} disabled={busy||!connected||!ready.length||automatic} onClick={()=>ready[0]&&act(ready[0],'sent')}>Call next team{ready[0]?` → ${skillsCallLabel(ready[0].field_name)}`:''}</button>
    {connected&&activeSkillsCall(lastCall,clock)&&<p role="status" className="rounded-xl bg-emerald-50 p-4 text-lg font-bold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">Now calling: {skillsCallLabel(lastCall.field_name)}</p>}
    <h3 className="text-lg font-bold">Next available fields</h3>

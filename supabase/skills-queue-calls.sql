@@ -15,7 +15,7 @@ begin
  if automatic_call then p_action:='sent'; end if;
  if p_action='sent' then
    perform pg_advisory_xact_lock(hashtextextended('skills-call:'||p_event::text,0));
-   if automatic_call and exists(select 1 from skills_queue_activity where event_id=p_event and action='sent' and created_at>clock_timestamp()-interval '15 seconds') then raise exception 'Wait for the 15-second call interval.'; end if;
+   if automatic_call and exists(select 1 from skills_queue_activity where event_id=p_event and action='sent' and created_at>clock_timestamp()-interval '8 seconds') then raise exception 'Wait for the 8-second call interval.'; end if;
  end if;
  select * into f from skills_queue_fields where event_id=p_event and field_key=k for update;
  if not found then raise exception 'Field no longer exists. Refresh the board.'; end if;
