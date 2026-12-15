@@ -5501,7 +5501,6 @@ function TeamDetail({ statsEventCode, statsEventId, currentStanding, team, viols
             </button>
           )}
         </div>
-        {emcee&&statsEventId&&<EmceeTeamStats role="emcee" code={statsEventCode} eventId={statsEventId} number={team.number} currentRecord={record} currentRank={team.rank} currentStanding={currentStanding}/>}
         {!emcee && <button onClick={onLog} className="mt-4 w-full bg-[#D7212B] text-white py-2.5 rounded-lg font-semibold flex items-center justify-center gap-2 hover:bg-[#B42024]"><Plus size={18} /> Log violation for {team.number}</button>}
         {!emcee && <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-800 p-3">
           <div className="flex items-center gap-2 mb-2">
@@ -6464,7 +6463,7 @@ function MatchDetail({ statsEventCode, statsEventId, eventStandings = {}, eventR
                   {!emcee && onLogTeam && <button type="button" onClick={() => onLogTeam(n)} className="min-h-11 rounded-lg px-3 text-xs font-semibold text-[#D7212B]">+ Log</button>}
                 </div>
               </div>
-              {emcee&&statsEventId&&<EmceeTeamStats role="emcee" code={statsEventCode} eventId={statsEventId} number={n} currentRank={teamRank[n]} currentRecord={eventRecords[n]} currentStanding={eventStandings[n]}/>}
+              {emcee&&["r16","qf","sf","final"].includes(m.phase)&&statsEventId&&<EmceeTeamStats role="emcee" code={statsEventCode} eventId={statsEventId} number={n} currentRank={teamRank[n]} currentRecord={eventRecords[n]} currentStanding={eventStandings[n]}/>}
               {isIQ&&!isAIR&&<p className={`mt-1 text-xs font-medium ${index===0?"text-red-700 dark:text-red-300":"text-blue-700 dark:text-blue-300"}`}>{iqStartingPosition(index).label}</p>}
               {!emcee && s && s.total > 0 && (
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
