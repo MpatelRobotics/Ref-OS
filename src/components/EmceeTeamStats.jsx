@@ -1,9 +1,10 @@
 import React,{useEffect,useState} from 'react';
-import {loadEmceeTeamStats} from '../emceeStats.js';
+import {loadEmceeTeamStats,peekEmceeTeamStats,subscribeEmceeTeamStats} from '../emceeStats.js';
 const value=n=>typeof n==='number'&&Number.isFinite(n)?Number.isInteger(n)?String(n):n.toFixed(1):'—';
-function SeasonStats({eventId,number,currentRecord,currentRank,currentStanding,load=loadEmceeTeamStats}) {
- const [state,setState]=useState({loading:true}),[attempt,setAttempt]=useState(0);
- useEffect(()=>{let live=true;setState({loading:true});load(eventId,number).then(data=>{if(live)setState({data});}).catch(error=>{if(live)setState({error:error.message});});return()=>{live=false;};},[eventId,number,load,attempt]);
+function SeasonStats({eventId,number,code='',currentRecord,currentRank,currentStanding,load=loadEmceeTeamStats}) {
+ const [state,setState]=useState(()=>{const data=peekEmceeTeamStats(eventId,number,{code});return data?{data}:{loading:true};}),[attempt,setAttempt]=useState(null);
+ const requestKey=JSON.stringify([eventId,number,code]);
+ useEffect(()=>{let live=true;const data=peekEmceeTeamStats(eventId,number,{code});setState(data?{data}:{loading:true});const unsubscribe=subscribeEmceeTeamStats(eventId,number,data=>{if(live)setState({data});},{code});load(eventId,number,{code,refresh:attempt?.key===requestKey}).then(data=>{if(live)setState({data});}).catch(error=>{if(live&&!data)setState({error:error.message});});return()=>{live=false;unsubscribe();};},[eventId,number,code,load,attempt]);
  const stats=state.data;
  const eventMetrics=[['Win points',currentStanding?.wp],['Auto points',currentStanding?.ap],['Strength of schedule',currentStanding?.sp]].filter(([,n])=>typeof n==='number'&&Number.isFinite(n));
  const cells=stats&&!stats.unavailable?[
@@ -22,7 +23,7 @@ function SeasonStats({eventId,number,currentRecord,currentRank,currentStanding,l
   {(currentRank!=null||currentRecord)&&<p className="mt-1 text-xs font-semibold">This event: {currentRank!=null?`Rank ${currentRank}`:''}{currentRank!=null&&currentRecord?' · ':''}{currentRecord?`${currentRecord.w??0}-${currentRecord.l??0}-${currentRecord.t??0} W-L-T`:''}</p>}
   {eventMetrics.length>0&&<dl className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">{eventMetrics.map(([label,n])=><div key={label}><dt className="inline">{label}: </dt><dd className="inline font-bold">{value(n)}</dd></div>)}</dl>}
   {state.loading&&<p role="status" className="mt-2 text-xs">Loading published VEX season stats…</p>}
-  {state.error&&<div className="mt-2 text-xs"><p role="status">{state.error}</p><button type="button" onClick={()=>setAttempt(n=>n+1)} className="mt-1 min-h-11 rounded-lg border px-3 font-semibold">Retry season stats</button></div>}
+  {state.error&&<div className="mt-2 text-xs"><p role="status">{state.error}</p><button type="button" onClick={()=>setAttempt(n=>({key:requestKey,count:(n?.count||0)+1}))} className="mt-1 min-h-11 rounded-lg border px-3 font-semibold">Retry season stats</button></div>}
   {stats?.unavailable&&<p className="mt-2 text-xs">{stats.message}</p>}
   {stats&&!stats.unavailable&&<>
    <p className="mt-2 text-xs font-semibold">{[stats.organization,stats.location].filter(Boolean).join(' · ')||'Organization and location not published.'}</p>
@@ -32,7 +33,7 @@ function SeasonStats({eventId,number,currentRecord,currentRank,currentStanding,l
    {stats.stale&&<p role="status" className="mt-1 text-xs text-amber-800 dark:text-amber-200">{stats.message}</p>}
    <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">{cells.map(([label,text])=><div key={label} className="min-w-0 rounded-lg border border-indigo-100 bg-white p-2 dark:border-indigo-900 dark:bg-slate-900"><dt className="text-[10px] leading-tight text-slate-600 dark:text-slate-400">{label}</dt><dd className="mt-1 break-words text-sm font-bold tabular-nums">{text}</dd></div>)}</dl>
    <details className="mt-2 text-xs"><summary className="min-h-11 cursor-pointer py-3 font-semibold">Season awards ({stats.awards?.length||0})</summary>{stats.awards?.length?<ul className="space-y-2">{stats.awards.map((award,i)=><li key={i}><strong>{award.title}</strong>{award.event&&<span className="block text-slate-600 dark:text-slate-400">{award.event}</span>}</li>)}</ul>:<p>No season awards published.</p>}</details>
-   <p className="text-[10px] text-slate-600 dark:text-slate-400">VEX Events API · Updated {new Date(stats.checkedAt).toLocaleString()} · Cached up to 1 hour.</p>
+   <p className="text-[10px] text-slate-600 dark:text-slate-400">VEX Events API · Updated {new Date(stats.checkedAt).toLocaleString()} · Saved until you refresh.</p>
    <p className="mt-1 text-[10px] text-slate-600 dark:text-slate-400">Season data may lag TM. Scores are alliance totals; combined skills uses one event. — means unavailable.</p>
   </>}
  </section>;

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {summarizeEmceeStats,fetchEmceeStats} from '../supabase/functions/vex-event-lookup/emcee-stats.js';
-import {loadEmceeTeamStats} from '../supabase/functions/vex-event-lookup/emcee-handler.js';
+import {loadEmceeTeamStats,preloadSavedEmceeStats} from '../supabase/functions/vex-event-lookup/emcee-handler.js';
 const team={id:7,number:'123A',team_name:'Test',program:{id:1},organization:'School',location:{city:'Town',country:'US'}};
 const event={id:9,sku:'RE-V5RC-26-4671',program:{id:1},season:{id:204,name:'Override'}};
 const match=(score,other,scored=false)=>({round:2,event:{id:9},scored,alliances:[{color:'red',score,teams:[{team:{id:7}}]},{color:'blue',score:other,teams:[{team:{id:8}}]}]});
@@ -27,6 +27,18 @@ test('only an actual Emcee membership may request or read cached stats',async()=
 });
 test('an Emcee receives cached data and stale cache on an upstream failure',async()=>{
  let old=false;const admin={from(){const q={select(){return q;},eq(){return q;},maybeSingle:async()=>({data:{event_code:event.sku,updated_at:new Date(Date.now()-(old?7200000:0)).toISOString(),data:{number:'123A',checkedAt:'2026-12-15'}}})};return q;}};
- const request=()=>loadEmceeTeamStats({eventId:eid,number:'123A'},clientFor('emcee'),admin,'user','token',async()=>{throw Error('VEX offline');});
+ const request=()=>loadEmceeTeamStats({eventId:eid,number:'123A',refresh:old},clientFor('emcee'),admin,'user','token',async()=>{throw Error('VEX offline');});
  assert.equal((await request()).body.stale,undefined);old=true;assert.equal((await request()).body.stale,true);
+});
+test('old server snapshots never trigger VEX refresh unless explicitly requested',async()=>{
+ let calls=0;const admin={from(){const q={select(){return q;},eq(){return q;},maybeSingle:async()=>({data:{event_code:event.sku,updated_at:'2000-01-01',data:{number:'123A',version:1}}}),upsert:async()=>({})};return q;}};
+ const lookup=async()=>{calls++;return {number:'123A',version:2};};
+ assert.equal((await loadEmceeTeamStats({eventId:eid,number:'123A'},clientFor('emcee'),admin,'user','token',lookup)).body.version,1);assert.equal(calls,0);
+ assert.equal((await loadEmceeTeamStats({eventId:eid,number:'123A',refresh:true},clientFor('emcee'),admin,'user','token',lookup)).body.version,2);assert.equal(calls,1);
+});
+test('bulk preload verifies the Emcee role and returns only saved current-event team stats',async()=>{
+ for(const role of ['ref','admin','skills_display'])assert.equal((await preloadSavedEmceeStats({eventId:eid},clientFor(role),{from(){throw Error('Should not read');}},'user')).status,403);
+ const base=clientFor('emcee');const client={from(table){const q=base.from(table);q.order=()=>q;q.range=async()=>({data:[{number:'123A'}]});return q;}};
+ const admin={from(){const q={select(){return q;},eq(){return q;},order(){return q;},range:async()=>({data:[{number:'123A',data:{number:'123A'}},{number:'DELETED',data:{number:'DELETED'}}]})};return q;}};
+ const result=await preloadSavedEmceeStats({eventId:eid},client,admin,'user');assert.deepEqual(result.body.teams,[{number:'123A',data:{number:'123A'}}]);
 });

@@ -1,3 +1,4 @@
+import EmceeStatsPreloader from './components/EmceeStatsPreloader.jsx';
 import EmceeTeamStats from './components/EmceeTeamStats.jsx';
 import {eventUiRole} from './eventRoles.js';
 import SkillsQueue from './components/SkillsQueue.jsx';
@@ -1917,6 +1918,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
   };
   const isJudge = role === "judge";
   const isEmcee = role === "emcee";
+  const [emceeStatsRefresh,setEmceeStatsRefresh]=useState(0);
   const isInspection = role === "inspection";
   const eventId = initialEvent.id;
   const api = useMemo(()=>createDivisionApi(eventApi,eventId,divisionId,undefined,divisionCatalog.length>1),[eventId,divisionId,divisionCatalog.length]);
@@ -4591,8 +4593,9 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
                 {!league.isActiveSession && <span className="shrink-0 rounded bg-amber-400/90 px-1 text-[9px] font-bold uppercase text-slate-900">{SESSION_STATUS_LABELS[league.session.status]}</span>}
               </button>
             )}
+            {isEmcee&&<EmceeStatsPreloader eventId={eventId} code={eventSettings?.vex_event?.value?.code||''} teams={teams} matches={matches} refreshSignal={emceeStatsRefresh} onRefresh={()=>setEmceeStatsRefresh(n=>n+1)}/>}
             <EventLocalClock timeZone={eventSettings?.event_timezone?.value?.zone} />
-            <button onClick={() => { refresh(); doFlush(); }} className="text-[11px] text-slate-400 leading-tight mt-0.5 flex items-center gap-1 hover:text-slate-200">
+            <button onClick={() => { refresh(); doFlush(); if(isEmcee)setEmceeStatsRefresh(n=>n+1); }} className="text-[11px] text-slate-400 leading-tight mt-0.5 flex items-center gap-1 hover:text-slate-200">
               <RefreshCw size={10} className={syncing ? "animate-spin" : ""} />
               {isInspection ? `${teams.length} teams · inspection access` : `${teams.length} teams · ${viols.length} violations`} · synced {ago(syncedAt)}
             </button>
@@ -4936,10 +4939,10 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
         {isDeveloper && view === 'matches' && <TmFieldActivity value={eventSettings?.tm_field_activity?.value} />}
 
         {openTeam ? (
-          <TeamDetail statsEventId={eventId} currentStanding={eventSettings?.qualification_records?.value?.records?.[openTeam]} team={teams.find((t) => t.number === openTeam)} viols={viols.filter((v) => v.team === openTeam)} record={isIQ ? undefined : teamRecords[openTeam]}
+          <TeamDetail statsEventCode={eventSettings?.vex_event?.value?.code||''} statsEventId={eventId} currentStanding={eventSettings?.qualification_records?.value?.records?.[openTeam]} team={teams.find((t) => t.number === openTeam)} viols={viols.filter((v) => v.team === openTeam)} record={isIQ ? undefined : teamRecords[openTeam]}
             onLog={highlanderDemoLocked ? undefined : () => {setLogFor(openTeam); const m=matches[openMatch];setLogMatch(m?{phase:m.phase,num:m.num}:null);}} onDeleteViolation={deleteViolation} onEditViolation={setEditing} canManageViolation={(v) => !highlanderDemoLocked && (adminUnlocked || !!currentUserId && v.byUserId === currentUserId)} onDeleteTeam={deleteTeam} canDeleteTeam={adminUnlocked && !highlanderDemoLocked} watch={teamWatch[openTeam] || []} meName={meName} onAddWatch={addWatchNote} onRemoveWatch={removeWatchNote} onOpenPhoto={setLightbox} emcee={isEmcee} />
         ) : openMatch ? (
-          <MatchDetail statsEventId={eventId} eventStandings={eventSettings?.qualification_records?.value?.records || {}} eventRecords={teamRecords} isAIR={isAIR} onViewTeamHistory={viewMatchTeamHistory} judgeNoteContext={!highlanderDemoLocked?{eventId,sessionId:leagueSessionId,divisionId,meName,teams}:null} configurationWarnings={configurationWarnings} zipTiePhotos={zipTiePhotos} isIQ={isIQ} tmTimes={eventSettings?.tm_match_times?.value?.rows||[]} eventTimezone={eventSettings?.event_timezone?.value?.zone||'UTC'} tmActivity={eventSettings?.tm_field_activity?.value} match={matches[openMatch]} matches={matches} teamName={teamNameMap} teamRank={teamRankMap} teamWatch={teamWatch} viols={viols} onNav={setOpenMatch} fieldNames={fieldNames}
+          <MatchDetail statsEventCode={eventSettings?.vex_event?.value?.code||''} statsEventId={eventId} eventStandings={eventSettings?.qualification_records?.value?.records || {}} eventRecords={teamRecords} isAIR={isAIR} onViewTeamHistory={viewMatchTeamHistory} judgeNoteContext={!highlanderDemoLocked?{eventId,sessionId:leagueSessionId,divisionId,meName,teams}:null} configurationWarnings={configurationWarnings} zipTiePhotos={zipTiePhotos} isIQ={isIQ} tmTimes={eventSettings?.tm_match_times?.value?.rows||[]} eventTimezone={eventSettings?.event_timezone?.value?.zone||'UTC'} tmActivity={eventSettings?.tm_field_activity?.value} match={matches[openMatch]} matches={matches} teamName={teamNameMap} teamRank={teamRankMap} teamWatch={teamWatch} viols={viols} onNav={setOpenMatch} fieldNames={fieldNames}
             fieldLog={fieldLog} fieldResetChecks={fieldResetChecks} onVerifyFieldReset={verifyFieldResetQuadrant} onResetFieldReset={resetFieldResetMatch}
             onAddField={addFieldLog} onRemoveField={removeFieldLog} meName={meName} canDelete={adminUnlocked}
             onLogTeam={highlanderDemoLocked ? undefined : (n) => { const m = matches[openMatch]; setLogFor(n); setLogMatch(m ? { phase: m.phase, num: m.num } : null); }} onOpenPhoto={setLightbox} onDeleteViolation={deleteViolation} onEditViolation={setEditing} canManageViolation={(v) => !highlanderDemoLocked && (adminUnlocked || !!currentUserId && v.byUserId === currentUserId)} emcee={isEmcee} />
@@ -5461,7 +5464,7 @@ const row = await targetApi.upsertEventSetting(eventId, 'tm_field_activity', com
 }
 
 /* ============================ TEAM DETAIL ============================ */
-function TeamDetail({ statsEventId, currentStanding, team, viols, record, onLog, onDeleteViolation, onEditViolation, canManageViolation, onDeleteTeam, canDeleteTeam, watch = [], meName, onAddWatch, onRemoveWatch, onOpenPhoto, emcee }) {
+function TeamDetail({ statsEventCode, statsEventId, currentStanding, team, viols, record, onLog, onDeleteViolation, onEditViolation, canManageViolation, onDeleteTeam, canDeleteTeam, watch = [], meName, onAddWatch, onRemoveWatch, onOpenPhoto, emcee }) {
   const [wnote, setWnote] = useState("");
   const league = useContext(LeagueUiContext);
   const addWatch = () => { const n = wnote.trim(); if (!n) return; onAddWatch(team.number, n); setWnote(""); };
@@ -5498,7 +5501,7 @@ function TeamDetail({ statsEventId, currentStanding, team, viols, record, onLog,
             </button>
           )}
         </div>
-        {emcee&&statsEventId&&<EmceeTeamStats role="emcee" eventId={statsEventId} number={team.number} currentRecord={record} currentRank={team.rank} currentStanding={currentStanding}/>}
+        {emcee&&statsEventId&&<EmceeTeamStats role="emcee" code={statsEventCode} eventId={statsEventId} number={team.number} currentRecord={record} currentRank={team.rank} currentStanding={currentStanding}/>}
         {!emcee && <button onClick={onLog} className="mt-4 w-full bg-[#D7212B] text-white py-2.5 rounded-lg font-semibold flex items-center justify-center gap-2 hover:bg-[#B42024]"><Plus size={18} /> Log violation for {team.number}</button>}
         {!emcee && <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-800 p-3">
           <div className="flex items-center gap-2 mb-2">
@@ -6352,7 +6355,7 @@ function AwpChecker({ onSave }) {
 const REPLAY_REASONS = ["Field fault", "Scoring or timer issue", "Match started incorrectly", "Safety interruption", "External interference", "Other"];
 
 // Match workspace: teams, scores, violations, and permitted field operations.
-function MatchDetail({ statsEventId, eventStandings = {}, eventRecords = {}, isAIR=false, onViewTeamHistory, judgeNoteContext, configurationWarnings = {}, zipTiePhotos = {}, isIQ=false, tmTimes=[], eventTimezone='UTC', tmActivity, match, matches, teamName, teamRank = {}, teamWatch = {}, viols, onNav, onLogTeam, onOpenPhoto, onDeleteViolation, onEditViolation, canManageViolation, fieldLog = [], fieldResetChecks = [], onVerifyFieldReset, onResetFieldReset, onAddField, onRemoveField, meName, canDelete, emcee, fieldNames = DEFAULT_FIELD_NAMES }) {
+function MatchDetail({ statsEventCode, statsEventId, eventStandings = {}, eventRecords = {}, isAIR=false, onViewTeamHistory, judgeNoteContext, configurationWarnings = {}, zipTiePhotos = {}, isIQ=false, tmTimes=[], eventTimezone='UTC', tmActivity, match, matches, teamName, teamRank = {}, teamWatch = {}, viols, onNav, onLogTeam, onOpenPhoto, onDeleteViolation, onEditViolation, canManageViolation, fieldLog = [], fieldResetChecks = [], onVerifyFieldReset, onResetFieldReset, onAddField, onRemoveField, meName, canDelete, emcee, fieldNames = DEFAULT_FIELD_NAMES }) {
   const league = useContext(LeagueUiContext);
   const [toOpen, setToOpen] = useState(false);
   const [toAlliance, setToAlliance] = useState("red");
@@ -6461,7 +6464,7 @@ function MatchDetail({ statsEventId, eventStandings = {}, eventRecords = {}, isA
                   {!emcee && onLogTeam && <button type="button" onClick={() => onLogTeam(n)} className="min-h-11 rounded-lg px-3 text-xs font-semibold text-[#D7212B]">+ Log</button>}
                 </div>
               </div>
-              {emcee&&statsEventId&&<EmceeTeamStats role="emcee" eventId={statsEventId} number={n} currentRank={teamRank[n]} currentRecord={eventRecords[n]} currentStanding={eventStandings[n]}/>}
+              {emcee&&statsEventId&&<EmceeTeamStats role="emcee" code={statsEventCode} eventId={statsEventId} number={n} currentRank={teamRank[n]} currentRecord={eventRecords[n]} currentStanding={eventStandings[n]}/>}
               {isIQ&&!isAIR&&<p className={`mt-1 text-xs font-medium ${index===0?"text-red-700 dark:text-red-300":"text-blue-700 dark:text-blue-300"}`}>{iqStartingPosition(index).label}</p>}
               {!emcee && s && s.total > 0 && (
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">

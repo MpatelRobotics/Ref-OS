@@ -1,4 +1,4 @@
-import {loadEmceeTeamStats} from "./emcee-handler.js";
+import {loadEmceeTeamStats,preloadSavedEmceeStats} from "./emcee-handler.js";
 import { assertEventCodeProgram } from '../_shared/competitionProgram.js';
 import { lookupTeamEvents } from "./team-events.js";
 import { fetchVexStandings } from "./matches.js";
@@ -28,9 +28,9 @@ Deno.serve(async request => {
     if (raw.length > 1000) return json({ error: "Request too large." }, 400);
     let body;
     try { body = JSON.parse(raw); } catch { return json({ error: "Invalid request." }, 400); }
-    if (body?.action === "emcee-team-stats") {
+    if (["emcee-team-stats","emcee-preload"].includes(body?.action)) {
       const admin=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false,autoRefreshToken:false}});
-      const result=await loadEmceeTeamStats(body,client,admin,data.user.id,Deno.env.get("VEX_EVENTS_API_TOKEN")||"");
+      const result=body.action==="emcee-preload"?await preloadSavedEmceeStats(body,client,admin,data.user.id):await loadEmceeTeamStats(body,client,admin,data.user.id,Deno.env.get("VEX_EVENTS_API_TOKEN")||"");
       return json(result.body,result.status);
     }
     if (body?.action === "team-events") return json(await lookupTeamEvents(body.number, Deno.env.get("VEX_EVENTS_API_TOKEN") || ""));
