@@ -1,3 +1,4 @@
+import {eventUiRole} from './eventRoles.js';
 import SkillsQueue from './components/SkillsQueue.jsx';
 import AirRules from './components/AirRules.jsx';
 import {AIR_RULES} from './airRules.js';
@@ -729,13 +730,13 @@ function readSavedEventId() {
 // with the server (api.verifyEventSession). An authenticated session never opens the event UI
 // while a lock record exists.
 const DEVICE_LOCK_PREFIX = "refosDeviceLock:";
-const DEVICE_LOCK_ROLE_LABELS = { developer: "Developer", admin: "Admin", ref: "Referee", inspection: "Inspection", judge: "Judge Advisor", emcee: "Emcee" };
+const DEVICE_LOCK_ROLE_LABELS = { developer: "Developer", admin: "Admin", ref: "Referee", inspection: "Inspection", judge: "Judge Advisor", emcee: "Emcee", division_manager: "Division Manager", skills_display: "Skills Display" };
 // Fixed identity for a Developer (Super Admin) sign-in. Used only while the SERVER reports this
 // device session as a Developer sign-in (event_members.developer); never inferred from a name.
 
 const deviceLockRoleKey = (serverRole) => {
   const r = String(serverRole || "").trim().toLowerCase();
-  return r === "admin" ? "admin" : r.includes("inspection") ? "inspection" : r.includes("judge") ? "judge" : r.includes("emcee") ? "emcee" : "ref";
+  return r === "admin" ? "admin" : eventUiRole(r);
 };
 function readDeviceLock(eventId) {
   if (!eventId) return null;
@@ -1013,7 +1014,7 @@ export default function App() {
         setGlobalAdmin(serverRole === "admin" && !!access?.globalAdmin);
         if (serverRole) {
           const roleText = String(serverRole || "").trim().toLowerCase();
-          const uiRole = serverRole === "admin" ? "ref" : roleText.includes("inspection") ? "inspection" : roleText.includes("judge") ? "judge" : roleText.includes("emcee") ? "emcee" : "ref";
+          const uiRole = eventUiRole(serverRole);
           setRole(uiRole);
           setUnlocked(true);
           localStorage.setItem("unlocked", "1");
@@ -1115,7 +1116,7 @@ export default function App() {
   // sign-in row) says so; it is never derived from the typed code, a name, or device storage.
   const unlock = (r, admin, serverRole, credential = "", developerSession = false,globalSession = false,pairedAccess = false) => {
     const roleText = String(r || serverRole || "").trim().toLowerCase();
-    const uiRole = roleText.includes("inspection") ? "inspection" : roleText.includes("judge") ? "judge" : roleText.includes("emcee") ? "emcee" : "ref";
+    const uiRole = eventUiRole(roleText);
     const enteredCode = String(credential || "").trim().toUpperCase();
     if (!admin && serverRole !== "admin" && /^\d[A-D]\d\d$/.test(enteredCode)) {
       localStorage.setItem(`refosVisibleRoleCode:${activeEventId}:${uiRole}`, enteredCode);
@@ -1264,6 +1265,7 @@ export default function App() {
       setSelectorNotice("Event permanently deleted.");
       await chooseAnotherEvent();
     }} />;
+  if (role === "skills_display") return <SkillsQueue key={activeEventId} eventId={activeEventId} eventName={event?.name || activeChoice?.name || "Skills Display"} displayOnly lockedDisplay onExitDisplay={lockToEventLogin}/>;
   if (!identityChecked) return <FullPage>Checking volunteer profile…</FullPage>;
   if (!isDemoEvent(activeEventId) && !globalAdmin && !isFullDeveloper(developer) && (!meName || !meFullName)) return <NameScreen onIdentity={saveIdentity} />;
   if (loadErr) return (
@@ -2245,7 +2247,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
   },[viewMode,view,isInspection,isJudge,setView]);
   // Display role only. Permissions still use adminUnlocked (server role 'admin'); a Developer
   // is an Admin that the server marked as signed in through the Developer path.
-  const myRole = isInspection ? "Inspection" : isEmcee ? "Emcee" : isJudge ? "Judge Advisor" : adminUnlocked ? (isDeveloper ? "Developer" : "Admin") : "Referee";
+  const myRole = role === "division_manager" ? "Division Manager" : isInspection ? "Inspection" : isEmcee ? "Emcee" : isJudge ? "Judge Advisor" : adminUnlocked ? (isDeveloper ? "Developer" : "Admin") : "Referee";
   // The Developer identity is fixed, so its profile editor never opens.
   const openIdentityEditor = () => { if (!isGlobalAdmin&&!isFullDeveloper(isDeveloper)) setShowIdentity(true); };
 
@@ -2351,7 +2353,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
     for (const entry of fieldLog.filter((item) => item.kind === "role_code_update")) {
       try {
         const value = JSON.parse(entry.note || "{}");
-        const updateRole = ["ref", "judge", "emcee"].includes(value.role) ? value.role : "";
+        const updateRole = ["ref", "judge", "emcee", "division_manager", "skills_display"].includes(value.role) ? value.role : "";
         if (updateRole && value.code && (!latest[updateRole] || entry.createdAt > latest[updateRole].createdAt)) latest[updateRole] = { ...entry, code: value.code };
       } catch {}
     }
@@ -2369,7 +2371,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
     for (const entry of fieldLog.filter((item) => item.kind === "role_code_request")) {
       try {
         const value = JSON.parse(entry.note || "{}");
-        const requestRole = ["ref", "judge", "emcee"].includes(value.role) ? value.role : "";
+        const requestRole = ["ref", "judge", "emcee", "division_manager", "skills_display"].includes(value.role) ? value.role : "";
         if (requestRole && (!latest[requestRole] || entry.createdAt > latest[requestRole].createdAt)) latest[requestRole] = { ...entry, requester: value.requester || entry.by || "Volunteer" };
       } catch {}
     }
@@ -2418,7 +2420,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
   useEffect(() => {
     if (!adminUnlocked || new URLSearchParams(window.location.search).get("open") !== "code-requests") return;
     const role = new URLSearchParams(window.location.search).get("role");
-    setRequestedRoleForManager(["ref", "judge", "emcee"].includes(role) ? role : "");
+    setRequestedRoleForManager(["ref", "judge", "emcee", "division_manager", "skills_display"].includes(role) ? role : "");
     setShowRoleCodeManager(true);
     history.replaceState({}, "", window.location.pathname);
   }, [adminUnlocked]);
@@ -2693,7 +2695,8 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
     }
     try {
       if (isInspection) {
-        const [ev, t, queuedOps] = await Promise.all([api.getEvent(eventId), api.listTeams(eventId), outbox.loadQueue(eventId)]);
+        const [ev, t, queuedOps, nm] = await Promise.all([api.getEvent(eventId), api.listTeams(eventId), outbox.loadQueue(eventId), api.listNominations(eventId)]);
+        setNoms(nm);
         if (ev) setEvent(ev);
         if (ev?.archivedAt) onEventArchived?.();
         const queuedPhotos = (queuedOps || []).filter((op) => op.kind === "robot_photo" && opInSession(op, (o) => o.sessionId));
@@ -3155,13 +3158,13 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
   // Staff access: configure role codes and process replacement requests.
   const saveRoleAccessConfig = async (config) => {
     try {
-      const changedRoles = ["ref", "judge", "emcee"].filter((key) => {
+      const changedRoles = ["ref", "judge", "emcee", "division_manager", "skills_display"].filter((key) => {
         const next = config?.codes?.[key];
         const previous = baseRoleCodeConfig?.codes?.[key];
         return !!next?.enabled && !!next?.code && (next.code !== previous?.code || next.updatedAt !== previous?.updatedAt);
       });
       const saved = await api.upsertEventSetting(eventId, "role_access_codes", config, meName);
-      const roleMap = { ref: "ref", judge: "judge", emcee: "emcee" };
+      const roleMap = { ref: "ref", judge: "judge", emcee: "emcee", division_manager: "division_manager", skills_display: "skills_display" };
       await Promise.all(Object.entries(roleMap).map(async ([key, serverRole]) => {
         const entry = config?.codes?.[key];
         const credentialName = `${key}_code`;
@@ -4680,6 +4683,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
         {!openTeam && !openMatch && !openRobot && (() => {
           let navItems = isInspection ? [
             { k: "robots", label: isAIR ? "Drones" : "Robots", Icon: Camera },
+            { k: "judging", label: "Nominations", Icon: Trophy },
             ...((isIQ || rules.length > 0) ? [{ k: "rulebook", label: "Rules", Icon: BookOpen }] : [])
           ] : isJudge ? [
             { k: "judging", label: "Nominations", Icon: Trophy },
@@ -4716,7 +4720,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
                   {!isInspection && <button onClick={() => setShowContactDirectory(true)} title="Contacts" aria-label="Contacts" className="refos-sidebar-tool"><Contact size={16} aria-hidden="true" /><span className="refos-nav-label">Contacts</span></button>}
                 </div>
                 <div className="refos-sidebar-footer">
-                  <span>{adminUnlocked ? (isDeveloper ? "Developer" : "Admin") : isInspection ? "Inspection" : isJudge ? "Judge Advisor" : isEmcee ? "Emcee" : "Referee"}</span>
+                  <span>{adminUnlocked ? (isDeveloper ? "Developer" : "Admin") : isInspection ? "Inspection" : isJudge ? "Judge Advisor" : isEmcee ? "Emcee" : role === "division_manager" ? "Division Manager" : "Referee"}</span>
                   <span>v{APP_VERSION} · Official Release</span>
                 </div>
               </nav>
@@ -4735,6 +4739,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
       {!openTeam && !openMatch && !openRobot && !showIdentity && !logFor && !editing && (() => {
         let primary = isInspection ? [
           { k: "robots", label: isAIR ? "Drones" : "Robots", Icon: Camera },
+          { k: "judging", label: "Nominations", Icon: Trophy },
           ...((isIQ || rules.length > 0) ? [{ k: "rulebook", label: "Rules", Icon: BookOpen }] : [])
         ] : isJudge ? [
           { k: "judging", label: "Nominations", Icon: Trophy },
@@ -4761,6 +4766,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
       {mobileNavOpen && !openTeam && !openMatch && !openRobot && (() => {
         let navItems = isInspection ? [
           { k: "robots", label: isAIR ? "Drones" : "Robots", Icon: Camera },
+          { k: "judging", label: "Nominations", Icon: Trophy },
           ...((isIQ || rules.length > 0) ? [{ k: "rulebook", label: "Rules", Icon: BookOpen }] : [])
         ] : isJudge ? [
           { k: "judging", label: "Nominations", Icon: Trophy },
@@ -4913,7 +4919,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
           </button>}
           <p className="refos-eyebrow">EVENT WORKSPACE</p><h2>{{teams: "Team overview", matches: "Match center", robots: "Robot inspection", judging: "Nominations", interviews: "Judging", rulebook: "Rule library", awp: "Autonomous history", alliances: isIQ ? "IQ Teamwork Finals" : "Alliances & bracket", rankings: "Rankings"}[view] || "Event workspace"}</h2>
           <p className="refos-description">{{teams: "Find a team. Review its history. Keep your crew informed.", matches: "Your schedule, field activity, and match details in one place.", robots: "A shared visual reference for every robot.", judging: "Capture the moments that deserve recognition.", rulebook: "Find the right rule when you need it.", awp: "Review autonomous observations across the event.", alliances: isIQ ? "Ranked partnerships, one shared score, and finals results." : "Import official alliances, then follow the bracket to the final.", rankings: "Qualification standings and Skills Challenge scores."}[view]}</p></div>
-          <span className="refos-role">{adminUnlocked ? (isDeveloper ? "Developer" : "Admin") : isInspection ? "Inspection" : isJudge ? "Judge Advisor" : isEmcee ? "Emcee" : "Referee"}</span>
+          <span className="refos-role">{adminUnlocked ? (isDeveloper ? "Developer" : "Admin") : isInspection ? "Inspection" : isJudge ? "Judge Advisor" : isEmcee ? "Emcee" : role === "division_manager" ? "Division Manager" : "Referee"}</span>
         </section>}
         {!openTeam && !openMatch && !openRobot && view === "teams" && <dl className="refos-stats">
           <div><dt>Event roster</dt><dd>{teams.length}<span> teams</span></dd></div>
@@ -4927,7 +4933,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
           <TeamDetail team={teams.find((t) => t.number === openTeam)} viols={viols.filter((v) => v.team === openTeam)} record={isIQ ? undefined : teamRecords[openTeam]}
             onLog={highlanderDemoLocked ? undefined : () => {setLogFor(openTeam); const m=matches[openMatch];setLogMatch(m?{phase:m.phase,num:m.num}:null);}} onDeleteViolation={deleteViolation} onEditViolation={setEditing} canManageViolation={(v) => !highlanderDemoLocked && (adminUnlocked || !!currentUserId && v.byUserId === currentUserId)} onDeleteTeam={deleteTeam} canDeleteTeam={adminUnlocked && !highlanderDemoLocked} watch={teamWatch[openTeam] || []} meName={meName} onAddWatch={addWatchNote} onRemoveWatch={removeWatchNote} onOpenPhoto={setLightbox} emcee={isEmcee} />
         ) : openMatch ? (
-          <MatchDetail isAIR={isAIR} onViewTeamHistory={viewMatchTeamHistory} judgeNoteContext={!isEmcee&&!isInspection&&!highlanderDemoLocked?{eventId,sessionId:leagueSessionId,divisionId,meName,teams}:null} configurationWarnings={configurationWarnings} zipTiePhotos={zipTiePhotos} isIQ={isIQ} tmTimes={eventSettings?.tm_match_times?.value?.rows||[]} eventTimezone={eventSettings?.event_timezone?.value?.zone||'UTC'} tmActivity={eventSettings?.tm_field_activity?.value} match={matches[openMatch]} matches={matches} teamName={teamNameMap} teamRank={teamRankMap} teamWatch={teamWatch} viols={viols} onNav={setOpenMatch} fieldNames={fieldNames}
+          <MatchDetail isAIR={isAIR} onViewTeamHistory={viewMatchTeamHistory} judgeNoteContext={!highlanderDemoLocked?{eventId,sessionId:leagueSessionId,divisionId,meName,teams}:null} configurationWarnings={configurationWarnings} zipTiePhotos={zipTiePhotos} isIQ={isIQ} tmTimes={eventSettings?.tm_match_times?.value?.rows||[]} eventTimezone={eventSettings?.event_timezone?.value?.zone||'UTC'} tmActivity={eventSettings?.tm_field_activity?.value} match={matches[openMatch]} matches={matches} teamName={teamNameMap} teamRank={teamRankMap} teamWatch={teamWatch} viols={viols} onNav={setOpenMatch} fieldNames={fieldNames}
             fieldLog={fieldLog} fieldResetChecks={fieldResetChecks} onVerifyFieldReset={verifyFieldResetQuadrant} onResetFieldReset={resetFieldResetMatch}
             onAddField={addFieldLog} onRemoveField={removeFieldLog} meName={meName} canDelete={adminUnlocked}
             onLogTeam={highlanderDemoLocked ? undefined : (n) => { const m = matches[openMatch]; setLogFor(n); setLogMatch(m ? { phase: m.phase, num: m.num } : null); }} onOpenPhoto={setLightbox} onDeleteViolation={deleteViolation} onEditViolation={setEditing} canManageViolation={(v) => !highlanderDemoLocked && (adminUnlocked || !!currentUserId && v.byUserId === currentUserId)} emcee={isEmcee} />
@@ -4957,7 +4963,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
         ) : view === "judging" ? (
           <>
           {!isAIR && <ExcellenceEligibility teams={teams} skills={eventSettings?.skills_rankings?.value?.rows||[]}/>}
-          <JudgingView judgeNoteSubmit={!isEmcee&&!isInspection&&!highlanderDemoLocked?<JudgeFieldNoteButton eventId={eventId} sessionId={leagueSessionId} divisionId={divisionId} meName={meName} teams={teams} defaultContext="non_match"/>:null} judgeNotes={(adminUnlocked||isJudge)?<JudgeFieldNotes contacts={eventContacts} eventName={event?.name || "Event"} sessionName={league?.sessionName(leagueSessionId) || ""} divisions={divisionCatalog} key={`${eventId}:${leagueSessionId||""}:${divisionId}`} eventId={eventId} sessionId={leagueSessionId} divisionId={divisionId}/>:null} noms={noms} viols={viols} teamName={teamNameMap} finalists={finalists} rankOrder={eventSettings?.judging_rank_order?.value || {}} canReorder={adminUnlocked} onMoveRank={moveJudgingRank} emcee={isEmcee}
+          <JudgingView judgeNoteSubmit={!highlanderDemoLocked?<JudgeFieldNoteButton eventId={eventId} sessionId={leagueSessionId} divisionId={divisionId} meName={meName} teams={teams} defaultContext="non_match"/>:null} judgeNotes={(adminUnlocked||isJudge)?<JudgeFieldNotes contacts={eventContacts} eventName={event?.name || "Event"} sessionName={league?.sessionName(leagueSessionId) || ""} divisions={divisionCatalog} key={`${eventId}:${leagueSessionId||""}:${divisionId}`} eventId={eventId} sessionId={leagueSessionId} divisionId={divisionId}/>:null} noms={noms} viols={viols} teamName={teamNameMap} finalists={finalists} rankOrder={eventSettings?.judging_rank_order?.value || {}} canReorder={adminUnlocked} onMoveRank={moveJudgingRank} emcee={isEmcee}
             onToggleFinalist={(award, team) => (isJudge ? toggleFinalist(award, team) : requireAdmin(() => toggleFinalist(award, team)))}
             onNominate={(award) => setNominating(award || "sportsmanship")} onDeleteNom={removeNomination}
             onExport={isEmcee ? undefined : () => (isJudge ? exportNominations() : requireAdmin(exportNominations))} />

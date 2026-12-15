@@ -8,7 +8,7 @@ const defaultService={load:loadSkillsQueue,update:updateSkillsQueue,configure:co
 const button='min-h-11 rounded-xl border px-4 py-3 font-semibold disabled:opacity-50';
 const statusNames={closed:'Not staffed',busy:'Busy',available:'Available',sent:'Team on the way'};
 const actions={remove:'Field removed',configured:'Field configured',claim:'Joined field',available:'Field available',busy:'Field busy',release:'Field released',sent:'Team sent',not_sent:'Team not sent'};
-export default function SkillsQueue({eventId,eventName,meName,canManage=false,members=[],onRefreshMembers,displayOnly=false,eventTimezone=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',service=defaultService}) {
+export default function SkillsQueue({eventId,eventName,meName,canManage=false,members=[],onRefreshMembers,displayOnly=false,lockedDisplay=false,onExitDisplay,eventTimezone=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',service=defaultService}) {
  const [board,setBoard]=useState({fields:[],activity:[]}),[mode,setMode]=useState(displayOnly?'display':'referee');
  const [error,setError]=useState(''),[busy,setBusy]=useState(false),[connected,setConnected]=useState(false),[loading,setLoading]=useState(true),[notice,setNotice]=useState(''),[clock,setClock]=useState(Date.now());
  const [removeKey,setRemoveKey]=useState('');
@@ -42,7 +42,7 @@ export default function SkillsQueue({eventId,eventName,meName,canManage=false,me
  const ready=connected?readySkillsFields(board.fields,clock):[];
  const calls=skillsQueueCalls(board),lastCall=board.lastCall||calls[0];
  const openDisplay=()=>{const url=new URL(window.location.href);url.searchParams.set('event',eventId);url.searchParams.set('skillsDisplay','1');window.open(url.href,'_blank','noopener,noreferrer');};
- const closeDisplay=()=>{const url=new URL(window.location.href);url.searchParams.delete('skillsDisplay');window.history.replaceState(window.history.state,'',url);setMode('manager');};
+ const closeDisplay=()=>{if(lockedDisplay){onExitDisplay?.();return;}const url=new URL(window.location.href);url.searchParams.delete('skillsDisplay');window.history.replaceState(window.history.state,'',url);setMode('manager');};
  useEffect(()=>{
   const current=new Set(ready.map(f=>`${f.field_key}:${f.available_since}`));
   if(connected&&lastReady.current&&mode==='manager'&&soundOn&&document.visibilityState==='visible'&&[...current].some(key=>!lastReady.current.has(key)))chime();
@@ -70,7 +70,7 @@ export default function SkillsQueue({eventId,eventName,meName,canManage=false,me
   try{const timestamp=clear?null:skillsClosingTimeToUTC(closingAt,eventTimezone);await service.setClosing(eventId,timestamp,eventTimezone);await refresh();setClosingDirty(false);setNotice(clear?'Skills closing notice removed':'Skills closing notice saved');}
   catch(e){setError(e.message);}finally{flight.current=false;setBusy(false);}
  };
- if(mode==='display')return <SkillsQueueDisplay eventName={eventName} connected={connected} loading={loading} call={lastCall} closingNotice={board.closingNotice} clock={clock} onClose={closeDisplay} onOpenDisplay={openDisplay}/>;
+ if(mode==='display')return <SkillsQueueDisplay eventName={eventName} connected={connected} loading={loading} call={lastCall} closingNotice={board.closingNotice} clock={clock} onClose={closeDisplay} onOpenDisplay={openDisplay} exitLabel={lockedDisplay?"Sign out":"Exit display"}/>;
  return <section className="mx-auto max-w-5xl space-y-5 p-4 pb-20" aria-label="Skills Queue">
   <header><h2 className="text-2xl font-bold">Skills Queue</h2><p className="text-slate-600 dark:text-slate-300">{eventName} · Shared across divisions and League sessions.</p><p className="mt-2 text-sm">Requires Ref-OS Cloud. Updates every 5 seconds while this tab is open. Keep this tab open to receive queue updates.</p></header>
   <div className="flex flex-wrap items-center gap-3">

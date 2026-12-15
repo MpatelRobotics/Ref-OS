@@ -28,6 +28,8 @@ export default function RoleAccessCodeManager({ eventId, config: sharedConfig, r
     { key: "ref", label: "Referee", description: "Standard referee access" },
     { key: "judge", label: "Judge Advisor", description: "Judging and alliance access" },
     { key: "emcee", label: "Emcee", description: "Emcee event access" },
+    { key: "division_manager", label: "Division Manager", description: "Referee access, violations, nominations and field notes" },
+    { key: "skills_display", label: "Skills Display", description: "Skills queue display only" },
   ];
 
   const generateCandidate = () => {

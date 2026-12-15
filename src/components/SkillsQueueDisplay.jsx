@@ -4,7 +4,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {activeSkillsCall,skillsCallLabel} from '../skillsQueueCalls.js';
 
 // Monitor view deliberately shows only field calls, never staff names or controls.
-export default function SkillsQueueDisplay({eventName,connected,loading,call,closingNotice,clock,onClose,onOpenDisplay}) {
+export default function SkillsQueueDisplay({eventName,connected,loading,call,closingNotice,clock,onClose,onOpenDisplay,exitLabel="Exit display"}) {
  const screen=useRef(null),[fullscreenError,setFullscreenError]=useState('');
  const [displayClock,setDisplayClock]=useState(clock??Date.now()),clockAnchor=useRef({server:clock??Date.now(),local:Date.now()});
  useEffect(()=>{clockAnchor.current={server:clock??Date.now(),local:Date.now()};setDisplayClock(clockAnchor.current.server);},[clock]);
@@ -30,7 +30,7 @@ export default function SkillsQueueDisplay({eventName,connected,loading,call,clo
 
  const fullscreen=async()=>{try{if(!screen.current?.requestFullscreen)throw Error('Use your browser’s full-screen option for this display.');await screen.current.requestFullscreen();}catch(e){setFullscreenError(e.message);}};
  return <section ref={screen} aria-label="Skills queue display" className="fixed inset-0 z-[95] overflow-y-auto bg-slate-950 text-white p-5 sm:p-10">
-  <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700 pb-5"><div><p className="text-sm font-bold uppercase tracking-widest text-indigo-300">REF-OS · Skills Queue</p><h1 className="mt-1 text-xl sm:text-3xl font-bold">{eventName}</h1></div><div className="flex flex-wrap gap-2"><button onClick={toggleSound} aria-pressed={soundOn} className="min-h-11 rounded-lg border border-slate-600 px-4">{soundOn?"Sound on · Mute":"Enable sound"}</button><button onClick={onOpenDisplay} className="min-h-11 rounded-lg border border-slate-600 px-4">Open display in new tab</button><button onClick={fullscreen} className="min-h-11 rounded-lg border border-slate-600 px-4">Full screen</button><button onClick={onClose} className="min-h-11 rounded-lg border border-slate-600 px-4">Exit display</button></div></header>
+  <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700 pb-5"><div><p className="text-sm font-bold uppercase tracking-widest text-indigo-300">REF-OS · Skills Queue</p><h1 className="mt-1 text-xl sm:text-3xl font-bold">{eventName}</h1></div><div className="flex flex-wrap gap-2"><button onClick={toggleSound} aria-pressed={soundOn} className="min-h-11 rounded-lg border border-slate-600 px-4">{soundOn?"Sound on · Mute":"Enable sound"}</button><button onClick={onOpenDisplay} className="min-h-11 rounded-lg border border-slate-600 px-4">Open display in new tab</button><button onClick={fullscreen} className="min-h-11 rounded-lg border border-slate-600 px-4">Full screen</button><button onClick={onClose} className="min-h-11 rounded-lg border border-slate-600 px-4">{exitLabel}</button></div></header>
   {soundError&&<p role="alert" className="mt-3 text-amber-200">{soundError}</p>}
   {!soundOn&&!soundError&&<p className="mt-3 text-sm text-slate-400">Enable sound on this display for a chime with each new field call. Enabling plays a test chime.</p>}
   {fullscreenError&&<p role="status" className="mt-3 text-amber-200">{fullscreenError}</p>}

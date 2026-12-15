@@ -117,6 +117,8 @@ export async function claimEventAccess(eventId, credential) {
     if (value === "1B23" || value === "test-ref") return { role: "ref", serverRole: "ref", isAdmin: false };
     if (value === "1C23" || value === "test-judge") return { role: "judge", serverRole: "judge", isAdmin: false };
     if (value === "1D23" || value === "test-emcee") return { role: "emcee", serverRole: "emcee", isAdmin: false };
+    if (value === "2B23" || value === "test-division-manager") return {role:"division_manager",serverRole:"division_manager",isAdmin:false};
+    if (value === "2C23" || value === "test-skills-display") return {role:"skills_display",serverRole:"skills_display",isAdmin:false};
     if (value === "2A23" || value === "test-inspection") return { role: "inspection", serverRole: "inspection", isAdmin: false };
     throw new Error("Invalid event credential");
   }
@@ -1782,7 +1784,7 @@ export async function finishConfiguredEvent(eventId, { branding, roleCodes }) {
   if (eventId === "11111111-1111-4111-8111-111111111111") throw new Error("Highlander is protected from generic configurator changes.");
   await upsertEventSetting(eventId, "event_branding", branding || {}, "Configurator");
   await upsertEventSetting(eventId, "role_access_codes", roleCodes || { version: 1, codes: {} }, "Configurator");
-  const roleMap = { ref: "ref", judge: "judge", emcee: "emcee", inspection: "inspection" };
+  const roleMap = { ref: "ref", judge: "judge", emcee: "emcee", inspection: "inspection", division_manager: "division_manager", skills_display: "skills_display" };
   await Promise.all(Object.entries(roleMap).map(([key, serverRole]) => {
     const entry = roleCodes?.codes?.[key];
     return entry?.hash ? setEventAccessCredentialHash(eventId, `${key}_code`, serverRole, entry.hash, entry.enabled !== false) : Promise.resolve();
