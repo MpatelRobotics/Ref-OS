@@ -2,29 +2,6 @@ name: Build TM desktop download
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/publish-public-download.mjs'
-      - 'public-downloads.json'
-      - 'desktop/**'
-      - 'venue-desktop/**'
-      - 'venue-server/**'
-      - 'tm-bridge/**'
-      - 'scripts/build-tm-desktop.mjs'
-      - 'src/**'
-      - 'public/**'
-      - 'android/**'
-      - 'mobile/tm-sockets/**'
-      - 'scripts/sync-mobile.mjs'
-      - 'tests/tm-desktop.test.mjs'
-      - 'tests/tm-api.test.mjs'
-      - 'tests/tm-live-fields.test.mjs'
-      - 'tests/tm-mobile.test.mjs'
-      - 'tests/tm-client-pool.test.mjs'
-      - 'package.json'
-      - 'package-lock.json'
-      - '.github/workflows/tm-desktop-release.yml'
 
 permissions:
   contents: write
