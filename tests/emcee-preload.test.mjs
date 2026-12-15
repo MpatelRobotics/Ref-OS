@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createEmceeStatsStore} from '../src/emceeStatsCache.js';
+import {createEmceeStatsStore,eliminationStatsTeams} from '../src/emceeStatsCache.js';
 function setup(options={}){let clock=0,version=1;const calls=[],disk=new Map();const store=createEmceeStatsStore({now:()=>clock,pause:async ms=>{clock+=ms;},read:async k=>disk.get(k),write:async(k,v)=>{disk.set(k,v);},request:async body=>{calls.push({...body,time:clock});return body.action==='emcee-preload'?{teams:[]}:{number:body.number,version};},...options});return {store,calls,disk,setClock:v=>{clock=v;},setVersion:v=>{version=v;}};}
 test('preload warms the roster once, persists it and never expires on navigation or time',async()=>{
  const s=setup();await s.store.preload('event',['A','B','A'],{code:'season1'});assert.equal(s.calls.length,3);s.setClock(100*86400000);await s.store.load('event','A',{code:'season1'});await s.store.preload('event',['A','B'],{code:'season1'});assert.equal(s.calls.length,3);
@@ -22,4 +22,10 @@ test('opening a team gives it priority over background roster requests',async()=
 test('a season change invalidates saved data and errors do not retry without a button action',async()=>{
  const s=setup();await s.store.load('e','A',{code:'old'});await s.store.load('e','A',{code:'new'});assert.equal(s.calls.length,2);
  let calls=0;const bad=setup({request:async()=>{calls++;throw Error('offline');}});await assert.rejects(bad.store.load('e','B'));await assert.rejects(bad.store.load('e','B'));assert.equal(calls,1);await assert.rejects(bad.store.load('e','B',{refresh:true}));assert.equal(calls,2);
+});
+
+test('preload selection includes only roster teams in elimination matches',()=>{
+ const teams=['A','B','C','D','E'].map(number=>({number}));
+ assert.deepEqual(eliminationStatsTeams(teams,{q:{phase:'qual',red:['E'],blue:['C']},p:{phase:'practice',red:['E']},e:{phase:'r16',num:1,red:['A','B'],blue:['D','unknown']},f:{phase:'final',num:2,red:['A'],blue:['D']}}),['A','B','D']);
+ assert.deepEqual(eliminationStatsTeams(teams,{q:{phase:'qual',red:['A']}}),[]);
 });

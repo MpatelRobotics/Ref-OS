@@ -1,3 +1,7 @@
+export function eliminationStatsTeams(teams,matches) {
+ const roster=new Set(teams.map(t=>t.number));
+ return [...new Set(Object.values(matches).filter(m=>["r16","qf","sf","final"].includes(m.phase)).sort((a,b)=>Number(!!(a.winner||a.redScore>0||a.blueScore>0))-Number(!!(b.winner||b.redScore>0||b.blueScore>0))||a.num-b.num).flatMap(m=>[...(m.red||[]),...(m.blue||[])]))].filter(n=>roster.has(n));
+}
 // Saved snapshots have no expiry. Only an explicit refresh replaces data.
 export function createEmceeStatsStore({request,read=async()=>null,write=async()=>{},now=Date.now,pause=ms=>new Promise(r=>setTimeout(r,ms)),interval=2300}) {
  const entries=new Map(),listeners=new Map(),bulk=new Map(),waiting=[];let working=false,lastStart=-Infinity;
