@@ -286,8 +286,10 @@ function LoginScreenForm({ eventId, eventName, branding = null, onUnlock, onChoo
 function EventAccessChoice(props) {
   const { eventId, eventName, branding, onChooseEvent } = props;
   const [view, setView] = useState('choice');
+  const [scheduleAccess,setScheduleAccess] = useState(null);
+  useEffect(()=>{let live=true;setScheduleAccess(null);api.getPublicScheduleAccess(eventId).then(enabled=>{if(live){setScheduleAccess(enabled);if(!enabled)setView(current=>current==='schedule'?'choice':current);}}).catch(()=>{if(live)setScheduleAccess(false);});return()=>{live=false;};},[eventId]);
 
-  if (view === 'schedule') return <PublicEventSchedule eventId={eventId} eventName={eventName} onBack={() => setView('choice')} />;
+  if (view === 'schedule' && scheduleAccess === true) return <PublicEventSchedule eventId={eventId} eventName={eventName} onBack={() => setView('choice')} />;
   if (view === 'staff') return <LoginScreenForm {...props} />;
   const profile = resolveEventBranding(eventId, eventName ? { name: eventName } : null, branding);
   return (
@@ -296,8 +298,8 @@ function EventAccessChoice(props) {
         <EventLogo src={profile.logo} fallback="/refos-logo.svg" alt="" className="mx-auto h-20 w-20 rounded-lg object-contain" />
         <h1 className="text-2xl font-bold">{profile.name}</h1>
         <button type="button" onClick={() => setView('staff')} className="min-h-[48px] w-full rounded-xl border border-slate-300 px-4 font-semibold dark:border-slate-600">Staff login</button>
-        <button type="button" onClick={() => setView('schedule')} className="min-h-[48px] w-full rounded-xl bg-indigo-700 px-4 font-semibold text-white">Access schedule</button>
-        <p className="text-sm text-slate-600 dark:text-slate-300">Matches, scores and rankings for teams and spectators. No code needed.</p>
+        {scheduleAccess === true && <><button type="button" onClick={() => setView('schedule')} className="min-h-[48px] w-full rounded-xl bg-indigo-700 px-4 font-semibold text-white">Access schedule</button>
+        <p className="text-sm text-slate-600 dark:text-slate-300">Matches, scores and rankings for teams and spectators. No code needed.</p></>}
         <button type="button" onClick={onChooseEvent} className="min-h-[44px] px-3 underline">Choose another event</button>
       </div>
     </main>

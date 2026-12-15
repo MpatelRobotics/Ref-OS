@@ -1254,6 +1254,12 @@ const storedSettingKey = (eventId, key) => {
 // Phase 6: the selected event's public branding ({ shortName, logoUrl, accent }), read through the
 // existing list_refos_event_branding() function that already serves Choose VEX Event and the login
 // screen. Used by roles that cannot read event_settings (Inspection). Returns null if unavailable.
+export async function getPublicScheduleAccess(eventId) {
+  if (E2E_MOCK) return true;
+  const {data,error}=await supabase.rpc("get_event_schedule_access",{p_event:eventId});
+  if(error)throw error;
+  return data===true;
+}
 export async function getPublicEventBranding(eventId) {
   if (E2E_MOCK) return null;
   const { data, error } = await supabase.rpc("list_refos_event_branding");

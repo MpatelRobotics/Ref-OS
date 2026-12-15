@@ -29,7 +29,10 @@ function FieldError({ children }) {
   return <p className="mt-1 text-xs font-semibold text-red-700 dark:text-red-300">{children}</p>;
 }
 
-export default function EventSettingsModal({ isDeveloper = false, signatureEvent = false, divisions = [], divisionId = 0, event, brand, eventTimezone = "", savedLocation, importedLocation, fieldNames = {}, requiredRobotPhotos, onSave, onClose, eventFormat = "tournament", competitionProgram = "v5", fieldCount, scheduleFields = [], canConvertToLeague = false, onConvertToLeague }) {
+export default function EventSettingsModal({ isDeveloper = false, signatureEvent = false, scheduleAccess = true, divisions = [], divisionId = 0, event, brand, eventTimezone = "", savedLocation, importedLocation, fieldNames = {}, requiredRobotPhotos, onSave, onClose, eventFormat = "tournament", competitionProgram = "v5", fieldCount, scheduleFields = [], canConvertToLeague = false, onConvertToLeague }) {
+  const [scheduleDraft,setScheduleDraft] = useState(scheduleAccess);
+  const scheduleEdited = useRef(false);
+  useEffect(()=>{if(!scheduleEdited.current)setScheduleDraft(scheduleAccess);},[scheduleAccess]);
   const [signatureDraft,setSignatureDraft] = useState(signatureEvent);
   const signatureEdited = useRef(false);
   useEffect(()=>{if(!signatureEdited.current)setSignatureDraft(signatureEvent);},[signatureEvent]);
@@ -167,10 +170,11 @@ export default function EventSettingsModal({ isDeveloper = false, signatureEvent
     const cleanSetup={...setup,quals:Number(setup.quals)||0,practice:Number(setup.practice)||0,bracket:['iq','air'].includes(setup.competitionProgram)?0:Number(setup.bracket),finalsBestOf:['iq','air'].includes(setup.competitionProgram)?1:Number(setup.finalsBestOf)};
     const setupChanged=Object.keys(initialSetup).some(key=>cleanSetup[key]!==initialSetup[key]);
     const photoRequirementsChanged = JSON.stringify(photoRequirements) !== JSON.stringify(initialPhotoRequirements);
-    if (!(isDeveloper && signatureDraft!==signatureEvent) && !divisionsChanged && !locationChanged && !setupChanged && timezone===eventTimezone && count === initialCount && !nameChanged && !fieldsChanged && !photoRequirementsChanged && !Object.values(identityChanged).some(Boolean)) { onClose(); return; }
+    if (scheduleDraft===scheduleAccess && !(isDeveloper && signatureDraft!==signatureEvent) && !divisionsChanged && !locationChanged && !setupChanged && timezone===eventTimezone && count === initialCount && !nameChanged && !fieldsChanged && !photoRequirementsChanged && !Object.values(identityChanged).some(Boolean)) { onClose(); return; }
     setSaving(true);
     try {
       await onSave({
+        scheduleAccess:scheduleDraft!==scheduleAccess?scheduleDraft:null,
         divisions: divisionsChanged ? cleanedDivisions : null,
         signatureEvent:isDeveloper && signatureDraft!==signatureEvent ? signatureDraft : null,
         setup:setupChanged?cleanSetup:null,
@@ -237,6 +241,10 @@ export default function EventSettingsModal({ isDeveloper = false, signatureEvent
                 className={`${inputClass} ${inputBorder(errors.shortName)}`} />
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Used where the full name is too long, such as the phone header.</p>
               <FieldError>{errors.shortName}</FieldError>
+            </label>
+            <label className="flex min-h-[44px] items-start gap-3 rounded-xl border border-slate-300 dark:border-slate-600 p-3">
+              <input type="checkbox" role="switch" aria-label="Show Access schedule button" className="mt-1 h-5 w-5" checked={scheduleDraft} disabled={saving} onChange={e=>{scheduleEdited.current=true;setScheduleDraft(e.target.checked);}}/>
+              <span><span className="block font-semibold">Show Access schedule button</span><span className="block text-sm text-slate-600 dark:text-slate-300">Show the public schedule option on this event’s sign-in page.</span></span>
             </label>
             {isDeveloper && <label className="flex min-h-[44px] items-start gap-3 rounded-xl border border-slate-300 dark:border-slate-600 p-3">
               <input type="checkbox" className="mt-1 h-5 w-5" checked={signatureDraft} disabled={saving} onChange={e=>{signatureEdited.current=true;setSignatureDraft(e.target.checked);}}/>

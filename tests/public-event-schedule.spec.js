@@ -37,3 +37,8 @@ test("audience can open the schedule before matches are uploaded", async ({ page
   await page.getByRole("button", { name: "Access schedule", exact: true }).click();
   await expect(page.getByText("Waiting for match schedule to be uploaded.", { exact: true })).toBeVisible();
 });
+
+test('event can hide the public schedule button while retaining staff login after refresh',async({page})=>{
+ await page.route(/\/src\/api(?:\.js)?(?:\?.*)?$/,async route=>{const response=await route.fetch();const source=(await response.text()).replace('export async function getPublicScheduleAccess(eventId) {','export async function getPublicScheduleAccess(eventId) { return false;');await route.fulfill({response,body:source});});
+ await page.goto('/?event=11111111-1111-4111-8111-111111111111');await expect(page.getByRole('button',{name:'Staff login',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Access schedule',exact:true})).toHaveCount(0);await expect(page.getByText('Matches, scores and rankings for teams and spectators. No code needed.',{exact:true})).toHaveCount(0);await page.reload();await expect(page.getByRole('button',{name:'Staff login',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Access schedule',exact:true})).toHaveCount(0);await page.getByRole('button',{name:'Staff login',exact:true}).click();await expect(page.getByRole('textbox',{name:'Event access code',exact:true})).toBeVisible();
+});
