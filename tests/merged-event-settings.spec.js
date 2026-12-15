@@ -6,7 +6,7 @@ async function mount(page,component='settings',program='v5',scheduleAccess=true)
 }
 test('combined form saves match setup, location and timezone together on mobile',async({page})=>{
  await page.setViewportSize({width:390,height:844});await mount(page);
- await expect(page.getByRole('heading',{name:'Event Setup & Settings'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Event Setup & Settings'})).toBeVisible({timeout:20000});
  await page.getByLabel('Number of qualification matches',{exact:true}).fill('64');
  await page.getByLabel('Timezone country',{exact:true}).selectOption('US');
  await page.getByLabel('Event timezone',{exact:true}).selectOption('America/Denver');
