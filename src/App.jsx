@@ -6446,7 +6446,7 @@ function MatchDetail({ statsEventCode, statsEventId, eventStandings = {}, eventR
     if (codes.length) codes.forEach((code) => { stat[t].codes[code] = (stat[t].codes[code] || 0) + 1; });
     else stat[t].codes["—"] = (stat[t].codes["—"] || 0) + 1;
   }
-  const Alliance = ({ label, teams, color }) => (
+  const renderAlliance = ({ label, teams, color }) => (
     <div className={`rounded-xl border p-3 ${isIQ ? "bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700" : color === "red" ? "bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-800" : "bg-blue-50 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800"}`}>
       <p className={`text-xs font-bold uppercase tracking-wide mb-2 ${isIQ ? "text-slate-600 dark:text-slate-300" : color === "red" ? "text-red-700 dark:text-red-300" : "text-blue-700 dark:text-blue-300"}`}>{label}</p>
       <div className="space-y-2">
@@ -6569,7 +6569,7 @@ function MatchDetail({ statsEventCode, statsEventId, eventStandings = {}, eventR
       </details>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
-        {isIQ ? <div className="sm:col-span-2"><Alliance label="Teamwork partners" teams={iqTeams(match)} /></div> : <><Alliance label="Red alliance" teams={match.red} color="red" /><Alliance label="Blue alliance" teams={match.blue} color="blue" /></>}
+        {isIQ ? <div className="sm:col-span-2">{renderAlliance({label:"Teamwork partners",teams:iqTeams(match)})}</div> : <>{renderAlliance({label:"Red alliance",teams:match.red,color:"red"})}{renderAlliance({label:"Blue alliance",teams:match.blue,color:"blue"})}</>}
       </div>
       {!emcee && (<div id={`match-operations-${m.id}`} className="mb-4 scroll-mt-24">
         <div className="flex gap-2">
