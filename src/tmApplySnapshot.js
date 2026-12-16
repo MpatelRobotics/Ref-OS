@@ -4,7 +4,7 @@ import { planMatchFieldUpdates, planScoreUpdates } from './vexScoreSync.js';
 export async function applyTmSnapshot(snapshot, { api, eventId, by, includeSchedule, includeSkills=true, checkInOnly=false, hashes, current }) {
   const changed = (kind, rows) => rows.length && hashes[kind] !== JSON.stringify(rows);
   const remember = (kind, rows) => { hashes[kind] = JSON.stringify(rows); };
-  let added = 0, scored = 0, skipped = 0;
+  let added = 0, scored = 0, skipped = 0, regenerated = 0, removed = 0;
   if (!current()) return;
   if (!checkInOnly && changed('teams', snapshot.teams)) {
     const existing = await api.listTeams(eventId);
@@ -30,14 +30,29 @@ export async function applyTmSnapshot(snapshot, { api, eventId, by, includeSched
   if (!current()) return;
   let existingMatches = await api.listMatches(eventId, { strict: true });
   if (!current()) return;
-  if (includeSchedule && changed('matches', snapshot.matches)) {
-    for (const row of snapshot.matches) {
-      if (!current()) return;
-      if (existingMatches.some(m => m.phase === row.phase && m.num === row.num)) continue;
-      // Result application stays separate so scores use matching-team checks.
-      if (await api.insertTmMatch(eventId, { phase: row.phase, num: row.num, red: row.red, blue: row.blue, ...(row.field ? { field: row.field } : {}) })) added++;
+  const scheduleRows=snapshot.matches.map(({phase,num,red,blue,field})=>({phase,num,red,blue,...(field?{field}:{})}));
+  const scheduleFingerprint=JSON.stringify({matches:scheduleRows,complete:snapshot.scheduleComplete===true});
+  if (includeSchedule && snapshot.matches.length && hashes.schedule!==scheduleFingerprint) {
+    if(snapshot.scheduleComplete===true && api.reconcileTmSchedule) {
+      let result;
+      try { result=await api.reconcileTmSchedule(eventId,existingMatches,scheduleRows); }
+      catch(error) {
+        if(error.code!=='40001')throw error;
+        if(!current())return;
+        existingMatches=await api.listMatches(eventId,{strict:true});
+        if(!current())return;
+        result=await api.reconcileTmSchedule(eventId,existingMatches,scheduleRows);
+      }
+      added=result.added;regenerated=result.updated;removed=result.removed;
+    } else {
+      // Incomplete/ambiguous reads may add valid rows, but never replace or prune.
+      for (const row of snapshot.matches) {
+        if (!current()) return;
+        if (existingMatches.some(m => m.phase === row.phase && m.num === row.num)) continue;
+        if (await api.insertTmMatch(eventId, { phase: row.phase, num: row.num, red: row.red, blue: row.blue, ...(row.field ? { field: row.field } : {}) })) added++;
+      }
     }
-    remember('matches', snapshot.matches);
+    hashes.schedule=scheduleFingerprint;
     if (!current()) return;
     existingMatches = await api.listMatches(eventId, { strict: true });
   }
@@ -68,5 +83,5 @@ export async function applyTmSnapshot(snapshot, { api, eventId, by, includeSched
     await api.upsertEventSetting(eventId, 'skills_rankings', { rows: snapshot.skills, importedAt: Date.now(), source: 'TM API' }, by);
     remember('skills', snapshot.skills);
   }
-  return `${added} matches added · ${scored} scores updated · ${snapshot.rankings.length} of ${snapshot.rankingDiagnostics?.received??snapshot.rankings.length} qualification rankings imported · ${skipped} unmatched scores skipped.${snapshot.rankingDiagnostics?.received===0?" TM returned no qualification rankings; existing rankings kept.":snapshot.rankingSource==='TM local standings'?" Rankings copied from TM local standings.":""}`;
+  return `${added} matches added · ${scored} scores updated${regenerated||removed?` / ${regenerated} schedule matches updated / ${removed} obsolete TM matches removed`:""} · ${snapshot.rankings.length} of ${snapshot.rankingDiagnostics?.received??snapshot.rankings.length} qualification rankings imported · ${skipped} unmatched scores skipped.${snapshot.rankingDiagnostics?.received===0?" TM returned no qualification rankings; existing rankings kept.":snapshot.rankingSource==='TM local standings'?" Rankings copied from TM local standings.":""}`;
 }

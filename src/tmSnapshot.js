@@ -48,6 +48,7 @@ export function normalizeTmSnapshot(data, session, program = 'v5') {
     }
     return [row];
   });
+  const selectedRaw=rawMatches.filter(m=>m.matchInfo?.matchTuple?.session===selectedSession);
   const counts = new Map();
   for (const row of candidates) { const key = `${row.phase}:${row.num}`; counts.set(key, (counts.get(key) || 0) + 1); }
   // Only genuinely duplicate pairing/game identities are ambiguous.
@@ -60,5 +61,5 @@ export function normalizeTmSnapshot(data, session, program = 'v5') {
     if (new Set(rows.map(r => r.number)).size !== rows.length) throw Error(`TM returned duplicate ${name} rows. Existing data is kept.`);
   }
   const checkIns = data.teams.filter(t => number(t.number)).map(t => ({ number: number(t.number), checkedIn: typeof t.checkedIn === 'boolean' ? t.checkedIn : null }));
-  return { program, rankingSource, rankingDiagnostics:{rankingSource,received:data.rankings.length,accepted:rankings.length,skipped:data.rankings.length-rankings.length,rowKeys:Object.keys(data.rankings.find(r=>r&&typeof r==='object')||{}).slice(0,20),rankType:typeof data.rankings[0]?.rank}, event: data.event, teams, checkIns, rankings, skills, matches, scores: matches.filter(m => m.redScore != null), sessions, selectedSession, warnings };
+  return { program, rankingSource, rankingDiagnostics:{rankingSource,received:data.rankings.length,accepted:rankings.length,skipped:data.rankings.length-rankings.length,rowKeys:Object.keys(data.rankings.find(r=>r&&typeof r==='object')||{}).slice(0,20),rankType:typeof data.rankings[0]?.rank}, event: data.event, teams, checkIns, rankings, skills, scheduleComplete:selectedSession!=null&&selectedRaw.length>0&&matches.length===selectedRaw.length, matches, scores: matches.filter(m => m.redScore != null), sessions, selectedSession, warnings };
 }

@@ -1,3 +1,4 @@
+import {tmScheduleState} from './tmScheduleSync.js';
 import {AIR_RULES} from './airRules.js';
 import {assertEventCodeProgram} from '../supabase/functions/_shared/competitionProgram.js';
 import {createSessionEnsurer} from "./anonymousSession.js";
@@ -1144,6 +1145,7 @@ export async function listMatches(eventId, { strict = false } = {}) {
     // League: only this session's schedule. Match numbers repeat between sessions (Session 1 Q1,
     // Session 2 Q1), and within one session they are unique, so match ids below stay unique.
     if (sessionId) query = query.eq("session_id", sessionId);
+    else query = query.is("session_id", null);
     const { data, error } = await query.order("num");
     if (error) throw error;
     const matches = (data || []).map((m) => {
@@ -1172,6 +1174,11 @@ export async function addMatch(eventId, m) {
   // Re-importing a match updates that match in the same session only (event + session + phase + number).
   const { error } = await upsertSessionKeyed("matches", row, "event_id,session_key,division_id,phase,num", "event_id,phase,num", { sessionId });
   if (error) throw error;
+}
+export async function reconcileTmSchedule(eventId, expected, rows, divisionId=0) {
+ const {data,error}=await supabase.rpc('reconcile_refos_tm_schedule',{p_event:eventId,p_session:leagueSessionFor(eventId),p_division:divisionId,p_expected:tmScheduleState(expected),p_rows:rows.map(m=>({phase:m.phase,num:m.num,red:m.red,blue:m.blue,field:m.field||null}))});
+ if(error)throw error;
+ return data;
 }
 // Insert-only: a concurrent schedule edit must never be overwritten by TM sync.
 export async function insertTmMatch(eventId, m) {
