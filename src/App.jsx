@@ -1,3 +1,4 @@
+import RobotRoughModel from './components/RobotRoughModel.jsx';
 import EmceeStatsPreloader from './components/EmceeStatsPreloader.jsx';
 import EmceeTeamStats from './components/EmceeTeamStats.jsx';
 import {eventUiRole} from './eventRoles.js';
@@ -4947,7 +4948,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
             onAddField={addFieldLog} onRemoveField={removeFieldLog} meName={meName} canDelete={adminUnlocked}
             onLogTeam={highlanderDemoLocked ? undefined : (n) => { const m = matches[openMatch]; setLogFor(n); setLogMatch(m ? { phase: m.phase, num: m.num } : null); }} onOpenPhoto={setLightbox} onDeleteViolation={deleteViolation} onEditViolation={setEditing} canManageViolation={(v) => !highlanderDemoLocked && (adminUnlocked || !!currentUserId && v.byUserId === currentUserId)} emcee={isEmcee} />
         ) : openRobot ? (
-          <RobotDetail isAIR={isAIR} key={`${eventId}:${leagueSessionId || ""}:${openRobot}`} eventId={eventId} sessionId={leagueSessionId} onReferenceSaved={row=>setRobotStartRows(current=>[...current.filter(item=>item.id!==row.id),row])} meName={meName} canEditAttendance={!isJudge&&!isEmcee&&!highlanderDemoLocked} requiredRobotPhotos={requiredRobotPhotos} isIQ={isIQ&&!isAIR} team={inspectionTeam(teams.find((t) => t.number === openRobot), robotStage, divisionId)} elimination={robotStage === "elimination"} onAddPhoto={(number,data,angle)=>addRobotPhoto(number,data,inspectionAngle(angle,robotStage,divisionId))} onRemovePhoto={removeRobotPhoto} onRemovePendingPhoto={removePendingRobotPhoto} onOpenPhoto={setLightbox} canTakePhotos={!isEmcee} canDeletePhotos={!isInspection && !isEmcee} />
+          <RobotDetail roughModelPanel={<RobotRoughModel key={`${eventId}:${openRobot}`} eventId={eventId} team={openRobot} photos={inspectionTeam(teams.find(t=>t.number===openRobot),robotStage,divisionId)?.photoKeys||[]} photoUrl={api.photoUrl} canEdit={!isJudge&&!isEmcee&&!highlanderDemoLocked} cloudAvailable={!isVenueMode()}/>} isAIR={isAIR} key={`${eventId}:${leagueSessionId || ""}:${openRobot}`} eventId={eventId} sessionId={leagueSessionId} onReferenceSaved={row=>setRobotStartRows(current=>[...current.filter(item=>item.id!==row.id),row])} meName={meName} canEditAttendance={!isJudge&&!isEmcee&&!highlanderDemoLocked} requiredRobotPhotos={requiredRobotPhotos} isIQ={isIQ&&!isAIR} team={inspectionTeam(teams.find((t) => t.number === openRobot), robotStage, divisionId)} elimination={robotStage === "elimination"} onAddPhoto={(number,data,angle)=>addRobotPhoto(number,data,inspectionAngle(angle,robotStage,divisionId))} onRemovePhoto={removeRobotPhoto} onRemovePendingPhoto={removePendingRobotPhoto} onOpenPhoto={setLightbox} canTakePhotos={!isEmcee} canDeletePhotos={!isInspection && !isEmcee} />
         ) : view === "skills-queue" && !isInspection && !isJudge && !isEmcee ? (
           <SkillsQueue eventTimezone={eventSettings?.event_timezone?.value?.zone||Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC"} displayOnly={new URLSearchParams(window.location.search).get("skillsDisplay")==="1"} members={eventMembers} onRefreshMembers={adminUnlocked?loadEventMembers:undefined} key={eventId} eventId={eventId} eventName={event?.name || "Current event"} meName={meName} canManage={adminUnlocked}/>
         ) : view === "lost-found" ? (
@@ -7247,7 +7248,7 @@ function LeagueEarlierRobotPhotos({ team, league, onOpenPhoto }) {
 }
 
 // Robot reference: manage required angles, extra photos, and inspection follow-ups.
-function RobotDetail({ isAIR=false, elimination = false, eventId, sessionId, onReferenceSaved, meName, canEditAttendance = false, requiredRobotPhotos, isIQ = false, team, onAddPhoto, onRemovePhoto, onRemovePendingPhoto, onOpenPhoto, canTakePhotos = true, canDeletePhotos = true }) {
+function RobotDetail({ roughModelPanel=null, isAIR=false, elimination = false, eventId, sessionId, onReferenceSaved, meName, canEditAttendance = false, requiredRobotPhotos, isIQ = false, team, onAddPhoto, onRemovePhoto, onRemovePendingPhoto, onOpenPhoto, canTakePhotos = true, canDeletePhotos = true }) {
   const league = useContext(LeagueUiContext);
   const [busy, setBusy] = useState(false);
   const [captureAngle, setCaptureAngle] = useState("");
@@ -7309,6 +7310,7 @@ function RobotDetail({ isAIR=false, elimination = false, eventId, sessionId, onR
   };
   return (
     <>
+      {roughModelPanel}
       {isIQ && !isAIR && <IQInspectionChecklist key={team.number} />}
       {sampleSources.length>0 && <aside className="mb-4 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-950 dark:border-indigo-700 dark:bg-indigo-950 dark:text-indigo-100">Sample reference pictures from real VEX U teams; these are not this fictional team's robot or completed inspection views. Photo sources: {sampleSources.map(photo=><a key={photo.credit} href={photo.source} target="_blank" rel="noreferrer" className="ml-1 underline">{photo.credit}</a>)}</aside>}
 
