@@ -120,6 +120,6 @@ export function mapVexTeams(rows){
  return rows.map(row=>{
   const number=String(row.number||'').trim().toUpperCase();
   if(!/^[A-Z0-9-]+$/.test(number)||seen.has(number))throw Error('VEX returned invalid or duplicate roster teams. No roster was imported.');
-  seen.add(number);return {number,name:String(row.team_name||'').trim()};
+  seen.add(number);return {number,name:String(row.team_name||'').trim(),...(row.organization?{organization:String(row.organization).trim().slice(0,180)}:{})};
  });
 }

@@ -33,6 +33,10 @@ test('referees submit match, non-match and skills notes; only judging leadership
  assert.equal(rows.find(row=>row.context_type==='skills').match_ref,'Driver Skills run 2');assert.equal(rows[0].team,'123A');assert.equal(rows[0].created_by,user);
  for(const role of ['admin','developer']){await db.exec(`set test.role='${role}'`);assert.equal((await db.query('select * from judge_field_notes')).rows.length,3);}
  for(const role of ['ref','emcee','inspection']){await db.exec(`set test.role='${role}'`);assert.equal((await db.query('select * from judge_field_notes')).rows.length,0);if(role!=='ref')await assert.rejects(submit(),/access required/);}
+ await db.exec("set test.role='ref'");
+ await db.query('select submit_judge_field_note_form($1,$2,$3,$4,$5,$6,$7)', ['55555555-5555-4555-8555-555555555555',event,'123A','Volunteer','positive','No sign-off needed',JSON.stringify({teamName:'Demo Team',organizationName:'',volunteerPosition:'Referee'})]);
+ await db.exec("set test.role='judge'");
+ assert.equal((await db.query("select form_details->>'signerName' as signer from judge_field_notes where note='No sign-off needed'")).rows[0].signer,'');
  await db.exec("set role anon");await assert.rejects(submit(),/permission denied/);
  }finally{await db.close();}
 });

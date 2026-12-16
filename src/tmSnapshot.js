@@ -15,7 +15,7 @@ export function normalizeTmSnapshot(data, session, program = 'v5') {
   if (sourceProgram && sourceProgram !== program) throw Error('TM event program does not match this Ref OS event.');
   const warnings = data.rankingWarning ? [data.rankingWarning] : [];
   const rankingSource = data.rankingSource === 'TM local standings' ? data.rankingSource : 'TM API';
-  const teams = list(data.teams, 'teams').map(t => ({ number: number(t.number), name: typeof t.name === 'string' ? t.name : '' })).filter(t => t.number);
+  const teams = list(data.teams, 'teams').map(t => ({ number: number(t.number), name: typeof t.name === 'string' ? t.name : '',...(typeof t.organization==='string'&&t.organization.trim()?{organization:t.organization.trim().slice(0,180)}:{}) })).filter(t => t.number);
   const rankings = list(data.rankings, 'rankings').flatMap(r => {
     const identity=tmRankingIdentity(r,number);if(!identity)return [];
     return [{ ...identity, ...(iq ? {avgPoints: [r.averageScore,r.average_score,r.avgPoints,r.averagePoints].find(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0) ?? null, played:[r.matchesPlayed,r.played,r.numMatches].find(integer) ?? null} : {}), w: r.wins, l: r.losses, t: r.ties, wp: r.wp, ap: r.ap, sp: r.sp }];

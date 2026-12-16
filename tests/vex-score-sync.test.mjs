@@ -101,3 +101,9 @@ test('R16-6 tie and blue-winning replay both sync without overwriting game one',
  const plan=planScoreUpdates(scores.map(m=>({...m,redScore:null,blueScore:null})),scores);
  assert.equal(plan.updates.length,2);assert.equal(plan.skipped,0);
 });
+
+test('team organization follows VEX roster imports and missing source values do not erase saved metadata',()=>{
+ assert.deepEqual(mapVexTeams([{number:'123A',team_name:'Demo Team',organization:'Demo School'}]),[{number:'123A',name:'Demo Team',organization:'Demo School'}]);
+ assert.deepEqual(planVexRosterUpdates([{number:'123A',name:'Demo Team'}],[{number:'123A',name:'Demo Team',organization:'Demo School'}]),[{number:'123A',name:'Demo Team',organization:'Demo School'}]);
+ assert.deepEqual(planVexRosterUpdates([{number:'123A',name:'Demo Team',organization:'Demo School'}],[{number:'123A',name:'Demo Team'}]),[]);
+});

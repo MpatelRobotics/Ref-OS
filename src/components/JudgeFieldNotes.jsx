@@ -15,8 +15,8 @@ export function JudgeFieldNoteButton({eventId,sessionId,divisionId,meName,meRole
 }
 function JudgeFieldNoteForm({eventId,sessionId,divisionId,meName,meRole,teams,matchRef,defaultContext,submit,onClose,onSaved}){
  const [id]=useState(uuid),[contextType,setContextType]=useState(defaultContext),[team,setTeam]=useState(''),[submitter,setSubmitter]=useState(meName||''),[match,setMatch]=useState(matchRef),[sentiment,setSentiment]=useState(''),[note,setNote]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const localNow=new Date(),localDate=`${localNow.getFullYear()}-${String(localNow.getMonth()+1).padStart(2,'0')}-${String(localNow.getDate()).padStart(2,'0')}`;
- const [details,setDetails]=useState({teamName:'',organizationName:'',volunteerPosition:meRole||'',signerName:'',signerRole:'',signedDate:localDate,signedTime:`${String(localNow.getHours()).padStart(2,'0')}:${String(localNow.getMinutes()).padStart(2,'0')}`});
+ const [details,setDetails]=useState({teamName:'',organizationName:'',volunteerPosition:meRole||'',signerName:'',signerRole:'',signedDate:'',signedTime:''});
+ const selectTeam=number=>{number=number.trim().toUpperCase();const found=teams.find(row=>row.number===number);setTeam(number);setDetails(current=>({...current,teamName:found?.name||'',organizationName:found?.organization||''}));};
  const detail=(key,value)=>setDetails(current=>({...current,[key]:value}));
  const listId=useId(),form=useRef();
  useEffect(()=>{const listener=event=>{
@@ -28,9 +28,10 @@ function JudgeFieldNoteForm({eventId,sessionId,divisionId,meName,meRole,teams,ma
   <div className="flex items-center gap-3"><img src="/refos-logo.svg" alt="REF-OS" className="h-14 w-14 object-contain"/><h2 id="judge-field-note-title" className="flex-1 text-lg font-bold">Volunteer Field Note to Judge Advisor</h2><button type="button" aria-label="Close field note" disabled={busy} onClick={onClose} className="min-h-[44px] min-w-[44px] grid place-items-center"><X/></button></div>
   <p className="text-sm text-slate-600 dark:text-slate-300">Only admins, developers and judge advisors can read submitted notes. Internet is required to send.</p>
   <fieldset disabled={busy} className="space-y-4">
-  <label className="block text-sm font-semibold">Team number<input autoFocus required maxLength={20} list={listId} className={input} value={team} onChange={event=>{const number=event.target.value.toUpperCase();setTeam(number);detail('teamName',teams.find(row=>row.number===number)?.name||'');}}/><datalist id={listId}>{teams.map(row=><option key={row.number} value={row.number}>{row.name}</option>)}</datalist></label>
-  <label className="block text-sm font-semibold">Team name<input required maxLength={180} className={input} value={details.teamName} onChange={e=>detail('teamName',e.target.value)}/></label>
-  <label className="block text-sm font-semibold">Organization name<input required maxLength={180} className={input} value={details.organizationName} onChange={e=>detail('organizationName',e.target.value)}/></label>
+  <label className="block text-sm font-semibold">Choose team<select aria-label="Choose team" className={input} value={teams.some(row=>row.number===team)?team:''} onChange={e=>selectTeam(e.target.value)}><option value="">Select a team</option>{teams.map(row=><option key={row.number} value={row.number}>{row.number} - {row.name||'Team'}</option>)}</select></label>
+  <label className="block text-sm font-semibold">Team number<input aria-label="Team number" autoFocus required maxLength={20} list={listId} className={input} value={team} onChange={event=>selectTeam(event.target.value)}/><datalist id={listId}>{teams.map(row=><option key={row.number} value={row.number}>{row.name}</option>)}</datalist></label>
+  <label className="block text-sm font-semibold">Team name<input maxLength={180} className={input} value={details.teamName} onChange={e=>detail('teamName',e.target.value)}/></label>
+  <label className="block text-sm font-semibold">Organization name<input maxLength={180} className={input} value={details.organizationName} onChange={e=>detail('organizationName',e.target.value)}/></label>
   <h3 className="border-t pt-3 font-bold">This note is from</h3>
   <label className="block text-sm font-semibold">Submitted by<input required maxLength={120} className={input} value={submitter} onChange={event=>setSubmitter(event.target.value)}/></label>
   <label className="block text-sm font-semibold">Volunteer position<input required maxLength={120} className={input} value={details.volunteerPosition} onChange={e=>detail('volunteerPosition',e.target.value)}/></label>
@@ -39,14 +40,14 @@ function JudgeFieldNoteForm({eventId,sessionId,divisionId,meName,meRole,teams,ma
   <label className="block text-sm font-semibold">Note type<select required className={input} value={sentiment} onChange={event=>setSentiment(event.target.value)}><option value="">Select positive or negative</option><option value="positive">Positive</option><option value="negative">Negative</option></select></label>
   <p className="text-sm">Please provide positive or negative feedback about a specific team for the judges to consider in their deliberations for awards. Include specific details.</p>
   <div><label htmlFor={`${listId}-note`} className="block text-sm font-semibold">Notes</label><textarea id={`${listId}-note`} required maxLength={8000} rows={5} className={input} value={note} onChange={event=>setNote(event.target.value)}/></div>
-  <section className="space-y-3 border-t pt-3"><h3 className="font-bold">Leadership sign-off</h3><p className="text-sm">Have a Head Referee, Division Manager, Field Manager, or Event Partner review this note and enter their printed / typed signature before sending.</p>
-  <label className="block text-sm font-semibold">Sign-off position<select aria-label="Sign-off position" required className={input} value={details.signerRole} onChange={e=>detail('signerRole',e.target.value)}><option value="">Choose position</option>{['Head Referee','Division Manager','Field Manager','Event Partner'].map(role=><option key={role}>{role}</option>)}</select></label>
-  <label className="block text-sm font-semibold">Print and sign full name<input required maxLength={120} className={input} value={details.signerName} onChange={e=>detail('signerName',e.target.value)}/></label>
-  <div className="grid grid-cols-2 gap-3"><label className="block text-sm font-semibold">Date<input required type="date" className={input} value={details.signedDate} onChange={e=>detail('signedDate',e.target.value)}/></label><label className="block text-sm font-semibold">Time<input required type="time" className={input} value={details.signedTime} onChange={e=>detail('signedTime',e.target.value)}/></label></div>
-  </section>
+  <details className="space-y-3 border-t pt-3"><summary className="min-h-11 cursor-pointer font-bold">Leadership sign-off (optional)</summary><p className="text-sm">Volunteers can submit without leadership sign-off. Add it only when available.</p>
+  <label className="block text-sm font-semibold">Sign-off position<select aria-label="Sign-off position" className={input} value={details.signerRole} onChange={e=>detail('signerRole',e.target.value)}><option value="">Choose position</option>{['Head Referee','Division Manager','Field Manager','Event Partner'].map(role=><option key={role}>{role}</option>)}</select></label>
+  <label className="block text-sm font-semibold">Print and sign full name<input maxLength={120} className={input} value={details.signerName} onChange={e=>detail('signerName',e.target.value)}/></label>
+  <div className="grid grid-cols-2 gap-3"><label className="block text-sm font-semibold">Date<input type="date" className={input} value={details.signedDate} onChange={e=>detail('signedDate',e.target.value)}/></label><label className="block text-sm font-semibold">Time<input type="time" className={input} value={details.signedTime} onChange={e=>detail('signedTime',e.target.value)}/></label></div>
+  </details>
   </fieldset>
   {error&&<p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{error}</p>}
-  <div className="flex gap-3"><button type="button" disabled={busy} onClick={onClose} className="min-h-[44px] rounded-lg border px-4">Cancel</button><button disabled={busy||!team.trim()||!submitter.trim()||!sentiment||!note.trim()||Object.values(details).some(value=>!value.trim())} className="min-h-[44px] flex-1 rounded-lg bg-indigo-700 px-4 font-semibold text-white disabled:opacity-50">{busy?'Sending…':'Send field note'}</button></div>
+  <div className="flex gap-3"><button type="button" disabled={busy} onClick={onClose} className="min-h-[44px] rounded-lg border px-4">Cancel</button><button disabled={busy||!team.trim()||!submitter.trim()||!sentiment||!note.trim()||!details.volunteerPosition.trim()} className="min-h-[44px] flex-1 rounded-lg bg-indigo-700 px-4 font-semibold text-white disabled:opacity-50">{busy?'Sending…':'Send field note'}</button></div>
  </form></div>;
 }
 

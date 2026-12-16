@@ -25,8 +25,8 @@ export function planMissingVexMatches(matches, rows, program='v5') {
 
 export function planVexRosterUpdates(existing, roster){
  const known=new Map(existing.map(t=>[t.number,t]));
- return roster.filter(t=>!known.has(t.number)||(t.name&&t.name!==known.get(t.number).name))
-  .map(t=>({number:t.number,name:t.name||known.get(t.number)?.name||''}));
+ return roster.filter(t=>!known.has(t.number)||(t.name&&t.name!==known.get(t.number).name)||(t.organization&&t.organization!==known.get(t.number).organization))
+  .map(t=>({number:t.number,name:t.name||known.get(t.number)?.name||'',...(t.organization?{organization:t.organization}:{})}));
 }
 
 // Public league feeds can retain matches from a completed session. Do not assign

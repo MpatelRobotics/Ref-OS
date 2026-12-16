@@ -862,7 +862,7 @@ export async function listMembers(eventId) {
 }
 
 /* ================= teams ================= */
-const mapTeam = (r) => ({ number: r.number, name: r.name || "", rank: r.rank == null ? null : Number(r.rank), photoKeys: r.photo_paths || [], createdAt: new Date(r.created_at).getTime() });
+const mapTeam = (r) => ({ number: r.number, name: r.name || "", organization:r.organization||"", rank: r.rank == null ? null : Number(r.rank), photoKeys: r.photo_paths || [], createdAt: new Date(r.created_at).getTime() });
 /* ================= offline read cache =================
    Last successful Teams and Matches reads are kept per event so field refs
    can continue working through a temporary network/Supabase outage. */
@@ -966,12 +966,14 @@ export async function deleteWatchNote(id) {
 
 export async function bulkUpsertTeams(eventId, teams) {
   const rows = teams
-    .map((t) => ({ number: (t.number || "").trim().toUpperCase(), name: (t.name || "").trim() || null }))
+    .map((t) => ({ number: (t.number || "").trim().toUpperCase(), name: (t.name || "").trim() || null,...(t.organization?{organization:String(t.organization).trim().slice(0,180)}:{}) }))
     .filter((t) => t.number)
-    .map((t) => ({ event_id: eventId, number: t.number, name: t.name }));
+    .map((t) => ({ event_id: eventId, number: t.number, name: t.name,...(t.organization?{organization:t.organization}:{}) }));
   if (!rows.length) return 0;
-  const { error } = await supabase.from("teams").upsert(rows, { onConflict: "event_id,number" });
-  if (error) throw error;
+  for(const group of [rows.filter(row=>!row.organization),rows.filter(row=>row.organization)]){
+    if(!group.length)continue;
+    const {error}=await supabase.from('teams').upsert(group,{onConflict:'event_id,number'});if(error)throw error;
+  }
   return rows.length;
 }
 export async function bulkUpsertRankings(eventId, rankings) {

@@ -37,7 +37,7 @@ export async function lookupEvent(code, token, fetcher = fetch, expectedProgram)
       for (const team of list.data) {
         const number = text(team.number).toUpperCase();
         if (!number || !/^[A-Z0-9-]+$/.test(number)) throw new Error('VEX returned an invalid team number. No roster was imported.');
-        teams.set(number, { number, name: text(team.team_name) });
+        teams.set(number, { number, name: text(team.team_name),...(team.organization?{organization:text(team.organization).slice(0,180)}:{}) });
       }
       const last = Number(list.meta?.last_page);
       if (!Number.isInteger(last) || last < page || last > 20) throw new Error('VEX roster pagination is incomplete or exceeds the supported size. No roster was imported.');
