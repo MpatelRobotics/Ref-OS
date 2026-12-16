@@ -12,59 +12,35 @@ export function judgeFieldNoteSubmitter(row,contacts=[]){
  return nickname&&realName&&key(nickname)!==key(realName)?`${nickname} (${realName})`:realName||nickname||row.submitted_by;
 }
 
-// Export the authorized event/session snapshot with all divisions and full notes.
-export async function buildJudgeFieldNotesPdf({eventName='Event',sessionName='',divisions=[],contacts=[],rows=[],generatedAt=new Date()}) {
- const pdf=await PDFDocument.create();
- const regular=await pdf.embedFont(StandardFonts.Helvetica);
- const bold=await pdf.embedFont(StandardFonts.HelveticaBold);
- const supported=new Set(regular.getCharacterSet());
+// Each note uses the REF-OS form. Continuations repeat the form so no notes are truncated.
+export async function buildJudgeFieldNotesPdf({eventName='Event',sessionName='',divisions=[],contacts=[],rows=[],generatedAt=new Date(),templateBytes}) {
+ if(!templateBytes){const response=await fetch('/templates/ref-os-field-note-to-judge-advisor.pdf');if(!response.ok)throw Error('Could not load the field note template. Reconnect and try again.');templateBytes=await response.arrayBuffer();}
+ const pdf=await PDFDocument.create(),source=await PDFDocument.load(templateBytes),template=await pdf.embedPage(source.getPage(0));
+ const regular=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold),supported=new Set(regular.getCharacterSet());
  const clean=value=>Array.from(String(value??'').replace(/\r\n?/g,'\n').replace(/\t/g,'    ')).map(c=>c==='\n'||supported.has(c.codePointAt(0))?c:`[U+${c.codePointAt(0).toString(16).toUpperCase()}]`).join('');
- const width=516,margin=48,bottom=56;
- let page,y;
- const wrap=(value,font,size)=>{
-  const lines=[];
-  for(const paragraph of clean(value).split('\n')){
-   let line='';
-   for(const word of paragraph.split(/(\s+)/)){
-    if(font.widthOfTextAtSize(line+word,size)<=width){line+=word;continue;}
-    if(line.trim())lines.push(line.trimEnd());line='';
-    // Split long tokens too, so long URLs or pasted text cannot overflow.
-    for(const c of word.trimStart()){if(font.widthOfTextAtSize(line+c,size)>width){lines.push(line);line='';}line+=c;}
-   }
-   lines.push(line.trimEnd());
+ const wrap=(value,width,size=10)=>{const lines=[];for(const paragraph of clean(value).split('\n')){let line='';for(const token of paragraph.split(/(\s+)/)){if(regular.widthOfTextAtSize(line+token,size)<=width){line+=token;continue;}if(line.trim())lines.push(line.trimEnd());line='';for(const c of token.trimStart()){if(regular.widthOfTextAtSize(line+c,size)>width){lines.push(line);line='';}line+=c;}}lines.push(line.trimEnd());}return lines;};
+ const draw=(page,value,x,top,size=10,font=regular)=>page.drawText(clean(value),{x,y:792-top-size,size,font,color:rgb(.08,.1,.15)});
+ const field=(page,value,x,top,width,height=26)=>{let size=10,lines=wrap(value,width,size);while(size>5&&lines.length*size*1.15>height){size-=.5;lines=wrap(value,width,size);}for(const [i,line] of lines.entries())draw(page,line,x,top+i*size*1.15,size);};
+ for(const row of rows.length?rows:[{note:'No field notes submitted.'}]){
+  const form=row.form_details||{},activity=row.context_type==='non_match'?'Non-match':row.context_type==='skills'?`Skills${row.match_ref?' - '+row.match_ref:''}`:row.match_ref||'';
+  const division=divisions.find(item=>Number(item.id)===Number(row.division_id))?.name||(Number(row.division_id)>0?`Division ${row.division_id}`:'');
+  const context=[eventName,sessionName,division].filter(Boolean).join(' | ');
+  const lines=wrap(row.note||'',520,10),headerLines=wrap(context,520,8),capacity=Math.max(5,Math.floor((170-headerLines.length*10-15)/13));
+  const count=Math.max(1,Math.ceil(lines.length/capacity));
+  for(let part=0;part<count;part++){
+   const page=pdf.addPage([612,792]);page.drawPage(template,{x:0,y:0,width:612,height:792});
+   field(page,activity,168,181,393);field(page,row.team||'',168,213,393);field(page,form.teamName||'',168,245,393);field(page,form.organizationName||'',168,276,393);
+   field(page,judgeFieldNoteSubmitter(row,contacts),216,339,342,20);field(page,form.volunteerPosition||'',276,367,282,20);
+   if(row.sentiment)draw(page,'X',54,row.sentiment==='positive'?422:444,9,bold);
+   let top=468;for(const line of headerLines){draw(page,line,44,top,8,bold);top+=10;}
+   draw(page,`Note ${Math.max(1,rows.indexOf(row)+1)} | ${part?'Continued - ':''}Page ${part+1} of ${count}`,44,top,8);top+=15;
+   for(const line of lines.slice(part*capacity,(part+1)*capacity)){draw(page,line,44,top,10);top+=13;}
+   field(page,form.signerName||'',171,701,165,24);field(page,form.signedDate||'',410,684,145,14);field(page,form.signedTime||'',410,706,145,14);
+   // The template's signature position is fixed; retain the selected leadership role nearby.
+   if(form.signerRole)draw(page,`Sign-off: ${form.signerRole}`,44,655,8);
   }
-  return lines;
- };
- const nextPage=()=>{
-  page=pdf.addPage([612,792]);y=742;
-  page.drawText('Field notes to judges',{x:margin,y,size:18,font:bold,color:rgb(.04,.09,.18)});y-=26;
- };
- const write=(value,{size=10.5,font=regular,color=rgb(.12,.16,.23)}={})=>{
-  for(const line of wrap(value,font,size)){
-   if(y-size*1.4<bottom)nextPage();
-   if(line)page.drawText(line,{x:margin,y,size,font,color});
-   y-=size*1.4;
-  }
- };
- nextPage();
- write(eventName,{size:13,font:bold});
- if(sessionName)write(`Session: ${sessionName}`);
- write(`All divisions | ${rows.length} note${rows.length===1?'':'s'} | Exported ${generatedAt.toISOString()}`,{size:9});
- write('Private staff report: Admins, Developers and Judge Advisors',{size:9});y-=12;
- for(const row of rows){
-  if(y<160)nextPage();
-  const activity=row.context_type==='non_match'?'Non-match':row.context_type==='skills'?`Skills${row.match_ref?' - '+row.match_ref:''}`:`Match${row.match_ref?' '+row.match_ref:''}`;
-  write(`${row.team} - ${row.sentiment==='positive'?'Positive':'Negative'} - ${activity}`,{size:12,font:bold});
-  const division=divisions.find(item=>Number(item.id)===Number(row.division_id))?.name||(Number(row.division_id)>0?`Division ${row.division_id}`:'Default division');
-  write(division,{size:10,font:bold});
-  write(`Submitted by ${judgeFieldNoteSubmitter(row,contacts)} | ${row.created_at}`,{size:9});y-=4;
-  write(row.note);y-=16;
  }
- if(!rows.length)write('No field notes submitted.');
- const pages=pdf.getPages();
- pages.forEach((sheet,index)=>sheet.drawText(`REF-OS | Private field notes | Page ${index+1} of ${pages.length}`,{x:margin,y:30,size:8,font:regular,color:rgb(.35,.39,.45)}));
- pdf.setTitle(`Field notes to judges - ${clean(eventName).replace(/\n/g,' ')}`);
- pdf.setSubject('Private field notes for authorized event staff');
+ pdf.setTitle(`Field notes to judges - ${clean(eventName).replace(/\n/g,' ')}`);pdf.setSubject('Private field notes for authorized event staff');pdf.setCreationDate(generatedAt);
  return pdf.save();
 }
 
