@@ -1,12 +1,12 @@
 import {test,expect} from '@playwright/test';
 test.setTimeout(60000);
-async function mount(page){
+async function mount(page,restricted=false){
  await page.route('**/judge-notes-test',route=>route.fulfill({contentType:'text/html',body:`<meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div><script type="module">
  import '/@vite/client';import '/src/index.css';import R from '/@react-refresh';R.injectIntoGlobalHook(window);window.$RefreshReg$=()=>{};window.$RefreshSig$=()=>(t)=>t;window.__vite_plugin_react_preamble_installed__=true;
  const React=(await import('/node_modules/.vite/deps/react.js')).default,DOM=(await import('/node_modules/.vite/deps/react-dom_client.js')).default;
  const {JudgeFieldNoteButton,JudgeFieldNotes}=await import('/src/components/JudgeFieldNotes.jsx');
  window.sent=[];window.fail=false;
- function Harness(){const[version,setVersion]=React.useState(0);return React.createElement('main',null,React.createElement(JudgeFieldNoteButton,{eventId:'event-one',sessionId:null,divisionId:1,meName:'Field Ref',teams:[{number:'123A',name:'Test team',organization:'Demo Robotics School'}],matchRef:'Q6',submit:async row=>{if(window.fail)throw Error('Connection unavailable');window.sent.push(row);setVersion(v=>v+1);}}),React.createElement(JudgeFieldNotes,{key:version,eventId:'event-one',divisionId:1,list:async()=>{if(window.readFail)throw Error('Access no longer available');return window.sent.map(row=>({id:row.id,team:row.team,submitted_by:row.submitter,form_details:row.formDetails,context_type:row.contextType,match_ref:row.matchRef,sentiment:row.sentiment,note:row.note,created_at:new Date().toISOString()}));}}));}
+ function Harness(){const[version,setVersion]=React.useState(0);return React.createElement('main',null,React.createElement(JudgeFieldNoteButton,{eventId:'event-one',sessionId:null,divisionId:1,meName:'Field Ref',teams:[{number:'123A',name:'Test team',organization:'Demo Robotics School'},...['456B','789C','900D','555E'].map(number=>({number,name:'Team '+number,organization:'School '+number}))],matchTeams:${restricted?JSON.stringify(['123A','456B','789C','900D']):'null'},matchRef:'Q6',submit:async row=>{if(window.fail)throw Error('Connection unavailable');window.sent.push(row);setVersion(v=>v+1);}}),React.createElement(JudgeFieldNotes,{key:version,eventId:'event-one',divisionId:1,list:async()=>{if(window.readFail)throw Error('Access no longer available');return window.sent.map(row=>({id:row.id,team:row.team,submitted_by:row.submitter,form_details:row.formDetails,context_type:row.contextType,match_ref:row.matchRef,sentiment:row.sentiment,note:row.note,created_at:new Date().toISOString()}));}}));}
  DOM.createRoot(document.getElementById('root')).render(React.createElement(Harness));</script>`}));await page.goto('/judge-notes-test',{waitUntil:'domcontentloaded'});
 }
 async function completeForm(page){
@@ -38,4 +38,14 @@ test('authorized reader downloads field notes as a PDF',async({page})=>{
  const pending=page.waitForEvent('download');await page.getByRole('button',{name:'Export PDF',exact:true}).click();const download=await pending;
  expect(download.suggestedFilename()).toBe('Event-Field-Notes-to-Judges.pdf');expect(await download.failure()).toBeNull();
  await page.evaluate(()=>window.readFail=true);await page.getByRole('button',{name:'Export PDF',exact:true}).click();await expect(page.getByRole('alert')).toHaveText('Access no longer available');
+});
+
+test('match field notes offer only participating teams; other activities keep the event roster',async({page})=>{
+ await mount(page,true);await page.getByRole('button',{name:/Field note to judges/}).click();
+ const chooser=page.getByLabel('Choose team',{exact:true});
+ await expect(chooser.locator('option')).toHaveCount(5);await expect(chooser.locator('option[value="555E"]')).toHaveCount(0);
+ await chooser.selectOption('123A');await expect(page.getByLabel('Team number',{exact:true})).toHaveValue('123A');await expect(page.getByLabel('Organization name',{exact:true})).toHaveValue('Demo Robotics School');
+ await page.getByLabel('Activity').selectOption('non_match');await expect(chooser.locator('option')).toHaveCount(6);await chooser.selectOption('555E');
+ await page.getByLabel('Activity').selectOption('match');await expect(chooser.locator('option')).toHaveCount(5);await expect(page.getByLabel('Team number',{exact:true})).toHaveValue('');
+ await page.getByLabel('Activity').selectOption('skills');await expect(chooser.locator('option')).toHaveCount(6);
 });

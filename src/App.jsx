@@ -6539,7 +6539,7 @@ function MatchDetail({ statsEventCode, statsEventId, eventStandings = {}, eventR
         <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold text-slate-900 dark:text-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500">Match readiness</summary>
         <p className="mb-2.5 text-xs text-slate-500 dark:text-slate-400">Quick status before moving on from {heading}.</p>
         <div className={`grid grid-cols-2 ${judgeNoteContext&&!isIQ?"lg:grid-cols-5":"lg:grid-cols-4"} gap-2`}>
-          {judgeNoteContext&&<JudgeFieldNoteButton key={m.id} {...judgeNoteContext} matchRef={heading}/>}
+          {judgeNoteContext&&<JudgeFieldNoteButton key={m.id} {...judgeNoteContext} matchTeams={[...(m.red||[]),...(m.blue||[])]} matchRef={heading}/>}
           {!isIQ && <>
           <button type="button" disabled={isElim} onClick={() => { setAwpOpen(true); setFieldResetOpen(false); setReplayOpen(false); setTimeout(() => document.getElementById(`match-operations-${m.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }} className={`w-full text-left rounded-lg border px-3 py-2.5 transition hover:-translate-y-0.5 hover:shadow-sm disabled:hover:translate-y-0 disabled:hover:shadow-none ${isElim ? "border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900/40 cursor-not-allowed" : awpEntry ? "border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/30" : "border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30"}`}>
             <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400"><ClipboardCheck size={13} /> AWP</div>
