@@ -44,7 +44,7 @@ import {parseManualScheduledTime,mergeManualMatchTimes,isTmTimesOnlyTable,parseT
 import ScheduledMatchTime from './components/ScheduledMatchTime';
 import { eliminationPairingKey, eliminationPairingLabel, eliminationResultLabel, eliminationGameLabel } from './tmReplayGrouping.js';
 import { latestTmAttempts, tmMatchIdentity, tmPairingNumber, tmGameNumber, tmMatchOrder } from './tmMatchIdentity.js';
-import {planScoreUpdates,planMatchFieldUpdates,planMissingVexMatches,planVexRosterUpdates,excludeHistoricalLeagueMatches} from "./vexScoreSync.js";
+import {changedSchedulePairings,planScoreUpdates,planMatchFieldUpdates,planMissingVexMatches,planVexRosterUpdates,excludeHistoricalLeagueMatches} from "./vexScoreSync.js";
 import {parseViolationRuleNotes,validViolationRuleDetails,formatViolationRuleNotes} from "./violationRuleNotes.js";
 import DeveloperLiveActivity from "./components/DeveloperLiveActivity.jsx";
 import useLiveActivity from "./useLiveActivity.js";
@@ -2196,6 +2196,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
   const [guideArticleId, setGuideArticleId] = useState(null);
   const [showVexSyncSetup,setShowVexSyncSetup] = useState(false);
   const [showVexScoresSync,setShowVexScoresSync] = useState(false);
+  const vexScheduleWarnings = useRef(new Map());
   const [showVexSkillsSync,setShowVexSkillsSync] = useState(false);
   const [showVexLiveSync, setShowVexLiveSync] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
@@ -3929,6 +3930,13 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
       assertSession();
       if(targetApi.claimMatchingSchedule)await targetApi.claimMatchingSchedule(scoreRows);
       let fresh=await targetApi.listMatches(eventId, {strict:true});
+      const changedPairings=changedSchedulePairings(fresh,scheduleRows);
+      const warningScope=JSON.stringify([eventId,targetSession,data.division||divisionId]);
+      const warningFingerprint=JSON.stringify(changedPairings.map(({phase,num,red,blue})=>({phase,num,red:[...red].sort(),blue:[...blue].sort()})).sort((a,b)=>`${a.phase}:${a.num}`.localeCompare(`${b.phase}:${b.num}`)));
+      if(changedPairings.length && vexScheduleWarnings.current.get(warningScope)!==warningFingerprint){
+        vexScheduleWarnings.current.set(warningScope,warningFingerprint);
+        alert("The match schedule was regenerated. Check for mistakes.");
+      } else if(!changedPairings.length) vexScheduleWarnings.current.delete(warningScope);
       const missing=planMissingVexMatches(fresh,scheduleRows,competitionProgram);
       const numbers=[...new Set(missing.flatMap(m=>[...m.red,...m.blue]))];
       if(numbers.length){const known=await api.listTeams(eventId);const absent=numbers.filter(number=>!known.some(t=>t.number===number));if(absent.length)await api.bulkUpsertTeams(eventId,absent.map(number=>({number,name:""})));}
@@ -3975,7 +3983,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
     const targetDivision=options.refosDivisionId ?? divisionId;
     if(targetDivision && !divisionCatalog.some(d=>Number(d.id)===targetDivision))throw Error('Choose a valid Ref OS division.');
     const targetApi=targetDivision===divisionId?api:createDivisionApi(eventApi,eventId,targetDivision,undefined,divisionCatalog.length>1);
-    const message = await applyTmSnapshot(snapshot, { ...options, api:targetApi, eventId, by: meName });
+    const message = await applyTmSnapshot(snapshot, { ...options, api:targetApi, eventId, by: meName, onScheduleRegenerated:()=>alert("The match schedule was regenerated. Check for mistakes.") });
     if(!options.checkInOnly&&options.current()){const prior=await eventApi.getEventSetting(eventId,'tm_team_divisions');await eventApi.upsertEventSetting(eventId,'tm_team_divisions',{...(prior?.value||{}),[targetDivision]:snapshot.teams.map(t=>t.number)},meName);}
     if(targetDivision!==divisionId)return message;
     if (!options.current()) return;

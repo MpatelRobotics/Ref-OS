@@ -57,3 +57,15 @@ export function planMatchFieldUpdates(matches, rows) {
   return [{ ...row, field, existing: match }];
  });
 }
+
+// Changed pairings at an existing match number indicate a regenerated schedule.
+// New matches, team ordering, scores and field labels alone do not.
+export function changedSchedulePairings(matches, rows) {
+ const counts=new Map();for(const row of rows){const key=`${row.phase}:${Number(row.num)}`;counts.set(key,(counts.get(key)||0)+1);}
+ return rows.filter(row=>{
+  const key=`${row.phase}:${Number(row.num)}`;
+  const prior=Object.values(matches).filter(m=>m.phase===row.phase&&Number(m.num)===Number(row.num));
+  return counts.get(key)===1&&prior.length===1&&Array.isArray(row.red)&&Array.isArray(row.blue)&&
+   (!sameTeams(prior[0].red,row.red)||!sameTeams(prior[0].blue,row.blue));
+ });
+}

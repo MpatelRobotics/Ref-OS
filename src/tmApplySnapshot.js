@@ -1,7 +1,7 @@
-import { planMatchFieldUpdates, planScoreUpdates } from './vexScoreSync.js';
+import { changedSchedulePairings, planMatchFieldUpdates, planScoreUpdates } from './vexScoreSync.js';
 
 // All writes use the app's authenticated API and selected league session.
-export async function applyTmSnapshot(snapshot, { api, eventId, by, includeSchedule, includeSkills=true, checkInOnly=false, hashes, current }) {
+export async function applyTmSnapshot(snapshot, { api, eventId, by, includeSchedule, includeSkills=true, checkInOnly=false, hashes, current, onScheduleRegenerated }) {
   const changed = (kind, rows) => rows.length && hashes[kind] !== JSON.stringify(rows);
   const remember = (kind, rows) => { hashes[kind] = JSON.stringify(rows); };
   let added = 0, scored = 0, skipped = 0, regenerated = 0, removed = 0;
@@ -44,6 +44,7 @@ export async function applyTmSnapshot(snapshot, { api, eventId, by, includeSched
         result=await api.reconcileTmSchedule(eventId,existingMatches,scheduleRows);
       }
       added=result.added;regenerated=result.updated;removed=result.removed;
+      if(current() && (removed>0 || (regenerated>0 && changedSchedulePairings(existingMatches,scheduleRows).length))) onScheduleRegenerated?.();
     } else {
       // Incomplete/ambiguous reads may add valid rows, but never replace or prune.
       for (const row of snapshot.matches) {

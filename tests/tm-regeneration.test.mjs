@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyTmSnapshot} from '../src/tmApplySnapshot.js';
 import {normalizeTmSnapshot} from '../src/tmSnapshot.js';
+import {changedSchedulePairings} from '../src/vexScoreSync.js';
 import {tmScheduleState} from '../src/tmScheduleSync.js';
 const row=(num,red=['1A','2B'])=>({phase:'qual',num,red,blue:['3C','4D'],field:'Field 1'});
 const snapshot=matches=>({teams:[],rankings:[],skills:[],matches,scores:[],scheduleComplete:true});
@@ -35,4 +36,20 @@ test('a concurrent schedule change is reread and retried once without stopping s
  await applyTmSnapshot(s,options);assert.equal(calls,2);assert.equal(reads,3);
  // Score-only changes must not rewrite the saved schedule manifest.
  s.matches[0].redScore=10;s.matches[0].blueScore=0;await applyTmSnapshot(s,options);assert.equal(calls,2);
+});
+
+test('schedule warning ignores first imports, scores, fields and alliance team order',()=>{
+ assert.equal(changedSchedulePairings([], [row(1)]).length,0);
+ assert.equal(changedSchedulePairings([row(1)], [{...row(1),field:'Field 2',redScore:20,red:['2B','1A']}]).length,0);
+ assert.equal(changedSchedulePairings([row(1)], [row(1,['5E','6F'])]).length,1);
+ assert.equal(changedSchedulePairings([row(1)], [row(1,['5E','6F']),row(1)]).length,0);
+});
+test('TM warns once after successful regeneration and also for removed matches',async()=>{
+ let matches=[row(1)],notices=0,removed=0;
+ const api={listTeams:async()=>[],upsertEventSetting:async()=>{},listMatches:async()=>structuredClone(matches),reconcileTmSchedule:async(_,expected,rows)=>{matches=rows;return {added:0,updated:1,removed};}};
+ const options={api,eventId:'event',includeSchedule:true,hashes:{},current:()=>true,onScheduleRegenerated:()=>notices++};
+ await applyTmSnapshot(snapshot([row(1,['5E','6F'])]),options);assert.equal(notices,1);
+ await applyTmSnapshot(snapshot([row(1,['5E','6F'])]),options);assert.equal(notices,1);
+ await applyTmSnapshot(snapshot([{...row(1,['5E','6F']),field:'Field 2'}]),options);assert.equal(notices,1);
+ removed=1;await applyTmSnapshot(snapshot([row(2)]),options);assert.equal(notices,2);
 });
