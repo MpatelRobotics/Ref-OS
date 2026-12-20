@@ -1,4 +1,3 @@
-import MatchAffectingCalculator from './components/MatchAffectingCalculator.jsx';
 import EmceeStatsPreloader from './components/EmceeStatsPreloader.jsx';
 import EmceeTeamStats from './components/EmceeTeamStats.jsx';
 import {eventUiRole} from './eventRoles.js';
@@ -6543,7 +6542,6 @@ function MatchDetail({ statsEventCode, statsEventId, eventStandings = {}, eventR
         <p className="mt-2 text-xs">Check configurations and any reference pictures in Robots before the match.</p>
       </aside>}
       {isAIR&&<p className="mb-3 rounded-xl border p-3 text-sm">VEX AIR Pick &amp; Drop: confirm the announced scoring system and complete pre-flight checks. Shared score and official results are imported; no V5 AWP applies.</p>}
-      {!isIQ && !isAIR && !emcee && <MatchAffectingCalculator key={`sg10-${m.id}-${(m.red||[]).join("-")}-${(m.blue||[]).join("-")}`} match={m}/> }
       {/* Match readiness: one-glance operational status for the Head Ref. */}
       <details key={`readiness-${m.id}`} className="mb-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-3">
         <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold text-slate-900 dark:text-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500">Match readiness</summary>
