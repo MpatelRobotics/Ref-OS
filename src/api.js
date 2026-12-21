@@ -2103,3 +2103,11 @@ export async function listRobotStartReferences(eventId, sessionId = null) {
  }
  throw new Error('Too many robot reference records.');
 }
+
+// The server checks full Developer membership before looking up map locations.
+export async function loadDeveloperEventMapLocations(codes) {
+ const {data,error}=await supabase.functions.invoke('vex-event-lookup',{body:{action:'developer-event-map',codes}});
+ if(error){let message='Could not load event map locations.';try{message=(await error.context?.json())?.error||message;}catch{}throw Error(message);}
+ if(!Array.isArray(data?.locations))throw Error('Event map locations were incomplete.');
+ return data.locations;
+}

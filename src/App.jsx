@@ -71,7 +71,7 @@ import { applyTmSnapshot } from "./tmApplySnapshot.js";
 import VexEventLookup from "./components/VexEventLookup.jsx";
 import useMenuViewport from "./useMenuViewport.js";
 import Thumb from "./components/PhotoThumbnail.jsx";
-import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, useContext } from "react";
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, useContext, lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
 import {
   Plus, Camera, Trash2, ChevronLeft, AlertTriangle, ShieldAlert, Pencil,
@@ -1450,6 +1450,7 @@ const formatEventDate = (value) => {
 };
 
 // Public directory: event discovery, creation, demo access, and creator contact information.
+const DeveloperEventMap=lazy(()=>import('./components/DeveloperEventMap.jsx'));
 const EventSelector = ({ events, loading, error, onChoose, onCreated, onReload, theme="light", onToggleTheme, initialNotice = "" }) => {
   const [demoRequest,setDemoRequest]=useState(0);
   const [selectorSection,setSelectorSection]=useState(()=>new URLSearchParams(window.location.search).get("page")==="guide"?"guide":new URLSearchParams(window.location.search).get("page")==="events"?"active":"about");
@@ -1458,6 +1459,7 @@ const EventSelector = ({ events, loading, error, onChoose, onCreated, onReload, 
   const developerSession=useDeveloperSession(developerPage);
   const developerPageUnlocked=developerSession.unlocked;
   const lockDeveloperPage=useCallback(()=>{developerSession.lock();setLiveActivityOpen(false);setUniversalFeedbackOpen(false);},[developerSession.lock]);
+  const [eventMapOpen,setEventMapOpen] = useState(false);
   const [liveActivityOpen,setLiveActivityOpen] = useState(false);
   const [universalFeedbackOpen, setUniversalFeedbackOpen] = useState(()=>new URLSearchParams(window.location.search).get("open") === "universal-feedback");
   const [creating, setCreating] = useState(false);
@@ -1629,6 +1631,7 @@ const EventSelector = ({ events, loading, error, onChoose, onCreated, onReload, 
       <a href="/" className="inline-flex items-center min-h-[44px] mb-3 font-semibold text-slate-600 dark:text-slate-300">Back to main page</a>
       <button type="button" disabled={developerSession.signingOut} onClick={async()=>{await developerSession.signOut();setLiveActivityOpen(false);setUniversalFeedbackOpen(false);}} className="mb-4 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-4 py-3 font-semibold disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800">{developerSession.signingOut?"Signing out...":"Sign Out"}</button>
       {developerSession.scope !== "NJ" && <>
+      {eventMapOpen?<Suspense fallback={<p className="mb-4 p-4">Loading event map...</p>}><DeveloperEventMap service={eventApi} events={selectorEvents} onOpen={onChoose} onReload={onReload} onClose={()=>setEventMapOpen(false)}/></Suspense>:<button type="button" onClick={()=>setEventMapOpen(true)} className="w-full min-h-[44px] mb-4 rounded-xl border border-sky-300 bg-white dark:bg-slate-800 p-3 font-semibold">Event globe and map - Developer only</button>}
       <DeveloperAccessManager onLock={lockDeveloperPage}/>
       <DeveloperTestEvents onOpen={onChoose} onDeleted={cleanUpDeletedEventPhotos}/>
       {liveActivityOpen ? <DeveloperLiveActivity isDeveloper events={events} onClose={()=>setLiveActivityOpen(false)}/> : <button type="button" onClick={()=>setLiveActivityOpen(true)} className="w-full min-h-[44px] mb-4 rounded-xl border border-sky-300 bg-white dark:bg-slate-800 p-3 font-semibold">Live user activity · Developer only</button>}
