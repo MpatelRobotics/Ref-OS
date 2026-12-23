@@ -48,3 +48,8 @@ judging-desktop/release/
 
 # Temporary copies used to migrate public installers
 .download-migration/
+
+# REF standalone Next.js build/cache and local environment
+ref-markets/.next/
+ref-markets/out/
+ref-markets/.env*

@@ -1,0 +1,2 @@
+export const credits=value=>new Intl.NumberFormat('en-US',{maximumFractionDigits:0}).format(Number(value)||0)+' RC';
+export function portfolioValue(data){const cash=Number(data?.account?.credits)||0;const open=(data?.positions||[]).reduce((sum,p)=>{const m=data.markets.find(m=>m.id===p.market_id);return sum+(m&&['open','paused'].includes(m.status)?p.yes_qty*Number(m.yesPrice)+p.no_qty*(100-Number(m.yesPrice)):0);},0);return {cash,open,total:cash+open,change:cash+open-10000};}
