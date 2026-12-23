@@ -1,3 +1,4 @@
+import {refEventMarkets} from './ref-event-markets.js';
 import {refForecast} from './ref-forecast.js';
 import {developerEventMap} from './event-map.js';
 import {loadEmceeTeamStats,preloadSavedEmceeStats} from "./emcee-handler.js";
@@ -30,6 +31,7 @@ Deno.serve(async request => {
     if (raw.length > 1000) return json({ error: "Request too large." }, 400);
     let body;
     try { body = JSON.parse(raw); } catch { return json({ error: "Invalid request." }, 400); }
+    if(body?.action==='ref-event-markets'){const admin=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false,autoRefreshToken:false}});const result=await refEventMarkets(body,client,admin,Deno.env.get('VEX_EVENTS_API_TOKEN')||'');return json(result.body,result.status);}
     if(body?.action==='ref-forecast'){const admin=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false,autoRefreshToken:false}});const result=await refForecast(body,client,admin,Deno.env.get('VEX_EVENTS_API_TOKEN')||'');return json(result.body,result.status);}
     if(body?.action==='developer-event-map'){const result=await developerEventMap(body,client,Deno.env.get('VEX_EVENTS_API_TOKEN')||'');return json(result.body,result.status);}
     if (["emcee-team-stats","emcee-preload"].includes(body?.action)) {
