@@ -1,6 +1,11 @@
 {
   "redirects": [
     {
+      "source": "/ref/:path*",
+      "destination": "/",
+      "permanent": false
+    },
+    {
       "source": "/downloads/:path*",
       "destination": "https://gcibsphjcllspzesqqsw.supabase.co/storage/v1/object/public/public-downloads/:path*",
       "permanent": false
