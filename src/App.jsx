@@ -98,6 +98,7 @@ import { ROBOT_PHOTO_SLOTS, normalizeRequiredRobotPhotos, robotPhotoSlots } from
 import { compressRobotPhoto } from "./photoCompression";
 import * as photoCache from "./photoCache";
 import CommandCenter from "./components/CommandCenter.jsx";
+const StaffSubmissionQr = React.lazy(() => import("./components/StaffSubmissionQr.jsx"));
 import {formatLinkedEventDates} from "./eventDates.js";
 import AutoEventDates from "./components/AutoEventDates.jsx";
 import UserGuide from "./components/UserGuide.jsx";
@@ -2220,6 +2221,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
   const [showEventManagement, setShowEventManagement] = useState(false);
   const [showOfflineTest, setShowOfflineTest] = useState(false);
   const [showCommandCenter, setShowCommandCenter] = useState(false);
+  const [showStaffForms,setShowStaffForms] = useState(false);
   const [commandCenterGroup,setCommandCenterGroup]=useState('');
   const [commandCenterChildOpen, setCommandCenterChildOpen] = useState(false);
   const [showContactDirectory, setShowContactDirectory] = useState(false);
@@ -2270,6 +2272,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
   };
 
   const returnToCommandCenter = () => {
+    setShowStaffForms(false);
     setShowCountdownSetup(false);
     setShowEventSettings(false);
     setShowEventManagement(false);
@@ -5331,6 +5334,7 @@ const row = await targetApi.upsertEventSetting(eventId, 'tm_field_activity', com
           }} />
       )}
       {showOfflineTest && adminUnlocked && <OfflineReadinessModal onClose={() => commandCenterChildOpen ? returnToCommandCenter() : setShowOfflineTest(false)} />}
+      {showStaffForms && adminUnlocked && <React.Suspense fallback={<p>Opening staff QR tool…</p>}><StaffSubmissionQr eventId={eventId} sessionId={leagueSessionId||null} divisionId={divisionId} onClose={()=>{setShowStaffForms(false);returnToCommandCenter();}}/></React.Suspense>}
       {showCommandCenter && adminUnlocked && <CommandCenter vexEventCode={eventSettings?.vex_event?.value?.code || event?.vexEventCode} tmActivity={{...eventSettings?.tm_field_activity?.value,timing:eventSettings?.tm_match_timing?.value?.rows || []}} tmTimes={eventSettings?.tm_match_times?.value?.rows || []} eventTimezone={eventSettings?.event_timezone?.value?.zone || "UTC"} radioData={eventSettings.event_radios?.value} onSaveRadios={saveRadios} group={commandCenterGroup} onGroupChange={setCommandCenterGroup} extraTools={<EventArchiveTools eventId={eventId} eventName={event?.name||'Event'} divisions={divisionCatalog} isLeague={Boolean(league)}/>} readinessTools={<OfflineEventTools eventId={eventId} sessionId={leagueSessionId} division={divisionId} teams={teams} matches={matches} failed={failedSyncItems} onRetry={retryFailedSync}/>} matches={matches} viols={viols} fieldLog={fieldLog} presence={presence} roster={refRoster}
         eventMembers={eventMembers} meName={meName} onSetAdmin={setVolunteerAdmin}
         alertStats={alertStats} alertStatsLoading={alertStatsLoading} onRefreshAlertStats={loadAlertStats} onResetAlertStats={resetAlertStats}
@@ -5347,6 +5351,7 @@ const row = await targetApi.upsertEventSetting(eventId, 'tm_field_activity', com
         onContactDirectory={() => openCommandCenterTool(() => setShowContactDirectory(true))}
         onRoleCodes={() => openCommandCenterTool(() => setShowRoleCodeManager(true))}
         brand={brand}
+        onStaffForms={!venueMode ? () => openCommandCenterTool(() => setShowStaffForms(true)) : undefined}
         onEventSettings={() => openCommandCenterTool(() => setShowEventSettings(true))}
         onEventManagement={() => openCommandCenterTool(() => setShowEventManagement(true))}
         onSyncStatus={() => openCommandCenterTool(() => setShowSyncStatus(true))} syncModeLabel={venueMode ? "Local Venue Server" : "Cloud"}
@@ -8377,6 +8382,7 @@ function FeaturesGuide({ isHighlander = true }) {
           <Li><b>Field Name Configurator</b> — replace Field 1, Field 2, and Field 3 with the competition field names shown throughout Ref OS without changing the imported schedule.</Li>
           <Li><b>Event Contact Directory</b> — shared names, roles, phone numbers, email, locations, and notes for event contacts. Admins can edit and reorder it.</Li>
           <Li><b>Role access codes</b> — generate, display, print, QR encode, or disable event role codes.</Li>
+          <Li><b>Staff submission QR / PDF</b> — in Cloud mode, create a seven-day staff QR code for Sportsmanship and Energy nominations and private field notes to judges. Staff enter their name and position without profile setup. Each session ends after 20 minutes. Admins can disable codes at any time.</Li>
           <Li><b>Pre Event System Test</b> — checks browser storage, service worker readiness, database read/write, realtime sync, Tournament Manager parsing, PDF generation, and other event-critical functions.</Li>
           <Li><b>Two Device Sync Test</b> — verifies that two Ref-OS devices can exchange a live probe and acknowledgement through the event backend.</Li>
           <Li><b>Event Diagnostic Report</b> — displays the app, device, event, storage, network, and sync snapshot and can copy or download the report as JSON.</Li>
