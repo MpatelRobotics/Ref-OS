@@ -10,7 +10,7 @@ jobs:
     env:
       VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
       VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
-      REFOS_DESKTOP_VERSION: 2.1.${{ github.run_number }}
+      REFOS_DESKTOP_VERSION: 2.2.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-node@v7.1.0
@@ -32,3 +32,4 @@ jobs:
           name: Ref-OS-Microsoft-Store
           path: desktop/store-release/*.appx
           if-no-files-found: error
+          retention-days: 3

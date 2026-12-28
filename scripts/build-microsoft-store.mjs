@@ -1,5 +1,6 @@
 import {spawnSync} from 'node:child_process';
 import {build,Platform,Arch} from 'electron-builder';
+process.env.REFOS_DESKTOP_VERSION ||= '2.2.0';
 const prepared=spawnSync(process.execPath,['scripts/build-tm-desktop.mjs','--prepare'],{stdio:'inherit'});
 if(prepared.status!==0)process.exit(prepared.status||1);
 await build({targets:Platform.WINDOWS.createTarget('appx',Arch.x64),config:{

@@ -2,11 +2,11 @@
 
 **REF-OS by Maharshi Patel**
 
-[Open REF-OS](https://www.ref-os.fyi/) · [User Guide](https://www.ref-os.fyi/?page=guide) · [Event Instruction Guide (PDF)](https://www.ref-os.fyi/Ref-OS-Event-Instruction-Guide.pdf?v=2026-11-28)
+[Open REF-OS](https://www.ref-os.fyi/) · [User Guide](https://www.ref-os.fyi/?page=guide) · [Event Instruction Guide (PDF)](https://www.ref-os.fyi/Ref-OS-Event-Instruction-Guide.pdf)
 
-REF-OS is a shared workspace for the volunteers who keep VEX events moving. Referees, inspectors, Judge Advisors, emcees and event Admins can coordinate from phones, tablets and computers.
+REF-OS is a shared workspace for the volunteers who keep VEX events moving. Referees, Division Managers, inspectors, Judge Advisors, emcees and event Admins can coordinate from phones, tablets and computers.
 
-It supports **V5RC, VEX U and VEX IQ**, with independent event workspaces, divisions and League sessions.
+It supports **V5RC, VEX U, VEX IQ and VEX AIR**, with independent event workspaces, divisions and League sessions.
 
 > REF-OS is an independent project. It is not an official product of VEX Robotics, Innovation First International, or the Robotics Education & Competition Foundation.
 
@@ -15,14 +15,14 @@ It supports **V5RC, VEX U and VEX IQ**, with independent event workspaces, divis
 1. Open [ref-os.fyi](https://www.ref-os.fyi/).
 2. Select **Events** in the main sidebar, expand the competition program and state or region, and choose your event. Marked events also appear under **Signature Events**.
 3. Choose **Login** and enter the role code supplied by event leadership.
-4. Create your volunteer profile with your nickname, first name and last name. Phone information is optional.
+4. Enter your first and last name. Use the checkboxes to optionally add a nickname or phone number. Referee sign-ins must choose **Skills Referee**, **Match Referee**, or **Both**.
 5. Confirm the event, division, League session and connection status before recording anything.
 
-Linked VEX events show their official date or date range and a **View on VEX Events** link. The main sidebar also provides **User Guide**, **Try the demo**, **Create event**, **Venue Server**, **Judge login**, and **About & Contact**.
+Linked VEX events show their official date or date range and a **View on VEX Events** link. The main sidebar also provides **User Guide**, **Try the demo**, **Create event**, **Venue Server**, and **About & Contact**.
 
 ## Audience and team access
 
-Choose **Access Schedule** to view available schedules, scores and rankings without a volunteer login code. Search by team and select the available division or session. When no schedule has been uploaded, the page shows a waiting message.
+When enabled by the event Admin, choose **Access Schedule** to view available schedules, scores and rankings without a volunteer login code. Search by team and select the available division or session. When no schedule has been uploaded, the page shows a waiting message.
 
 **Access Schedule is experimental** and may not work or show current results. Tournament Manager and official event information take priority.
 
@@ -31,12 +31,21 @@ Choose **Access Schedule** to view available schedules, scores and rankings with
 | Role | Main tools |
 |---|---|
 | **Referee** | Matches, team history, violations, field operations, robot references, rules and nominations. |
-| **Inspection** | Robot pictures, picture completion and Rules. |
+| **Division Manager** | Referee tools, including violations, nominations and field notes to judges. |
+| **Inspection** | Robot pictures, picture completion, Rules, nominations and field notes to judges. |
 | **Judge Advisor** | Award nominations, finalists, nomination exports and available alliance information. |
-| **Emcee** | Available team, match and alliance information for announcing, plus nominations. Disciplinary views and referee editing are omitted. |
+| **Emcee** | Team, match and alliance information for announcing, nominations and field notes to judges. Cached season statistics are available for elimination teams. Disciplinary views and referee editing are omitted. |
+| **Skills Display** | Skills queue display only. No nominations, field notes or event editing. |
 | **Admin** | Event Command Center, configuration, volunteer access, imports, sync, reports and event management. |
 
 Event login determines access. Reading a User Guide article does not grant permissions.
+
+### Simple and Advanced views
+
+Open **Settings → View mode** to choose **Simple** or **Advanced**. Simple is the default for volunteers and shows Matches, Teams, Robots, Rules, Nominations, Lost & Found and Skills Queue, within the signed-in role's permissions. Admins start in Advanced. Advanced shows all tools permitted for the role; changing the view does not grant extra access.
+
+A Skills-only referee starts new violations in **Skills**, with the other activity choices still available. Edit your profile to change your assignment.
+
 
 ## Event setup and divisions
 
@@ -44,7 +53,7 @@ Admins use **Settings → Event Command Center → Event Setup & Management → 
 
 - Set the competition program, event name, short name, country, state or region, and timezone.
 - Upload a logo or provide its image address, choose an accent color, and review the preview.
-- Select or add divisions, name each division, and configure its competition fields.
+- Select or add divisions, name each division, and configure its competition fields. Events support 12 or more divisions.
 - Choose required robot picture views. Selecting no required views makes every picture optional.
 - Review the program's match-count and elimination options, then **Save Settings**.
 
@@ -58,7 +67,7 @@ A linked event code can populate official event details and the team roster. Wit
 
 Open the VEX sync controls in Event Command Center, confirm the code, load divisions, and choose **Start all syncs**. Rankings, Skills and scores have independent management and stop controls. Multi-division events can sync divisions sequentially; Skills covers the whole event.
 
-Checks run every **three seconds** while the app is open, visible and online. Missing published matches can be added while existing match assignments are retained. VEX publication can lag the event; verify results against TM. This experimental integration does not replace official scoring or referee decisions.
+Checks run every **15 seconds** while the app is open, visible and online. Published schedule changes are reconciled with the imported schedule. When regeneration is detected, REF-OS asks you to check for mistakes. VEX publication can lag the event; verify results against TM. This experimental integration does not replace official scoring or referee decisions.
 
 ## Tournament Manager sync and imports
 
@@ -72,23 +81,27 @@ For live local TM access, use a supported connector on a device that reaches bot
 4. For two divisions on one server, use **Sync both TM divisions**, map each to a different REF-OS division and review both before starting.
 5. Keep the connector running and check its status on another volunteer device.
 
+The connector remembers the TM address and API details after a successful connection. When TM regenerates a schedule, review the regeneration warning and confirm the new match assignments.
+
 Live field activity can identify current and upcoming matches. **Jump to current match** is manual so officials can finish recording the previous match. Always verify the match before logging an incident.
 
 ## Referee and field operations
 
 - **Matches:** search by match or team, filter by field, review results and open details.
 - **Teams:** search the roster, review history and add watch notes.
-- **Violations:** record the correct team, match, rule, type, factual notes and relevant evidence. Correct an existing record rather than creating a duplicate.
+- **Violations:** use **+ Log**, select one or more rules, choose Minor or Major for each rule, and add rule-specific notes and photos on the same screen before saving. Correct an existing record rather than creating a duplicate.
 - **Skills incidents:** choose Driving Skills, Autonomous/Coding Skills or Skills (unspecified), with an optional run number. No imported schedule is required.
 - **By rule:** review rule descriptions, affected teams, counts and match references; use **Export PDF** for its report.
 - **Field Log:** record timeouts, field faults, replay reasons and other operational incidents separately from violations.
 - **Rules:** search quick references and open [official VEX manuals](https://manuals.vex.com/) and Official Q&A.
 
-Program-specific AWP and field checks are available where appropriate. Back controls in Teams, Matches and Robots return to the remembered list position and filters.
+Use **View team history** from a match card to review records and return to that same match. Match readiness is kept in a dropdown. Program-specific AWP and field checks are available where appropriate. Back controls in Teams, Matches and Robots return to the remembered list position and filters.
 
 ## Robot pictures and configuration reminders
 
 Open **Robots**, find the team and use **Take pictures in order** or an individual capture/upload control. Required and optional labels follow the event settings. Photo completion does not certify an inspection pass.
+
+The **Elimination Inspection** subtab provides a separate set of robot pictures for confirmed alliance-selection teams. Original robot pictures are retained, and elimination pictures are labeled when reviewing evidence.
 
 Team records support **Starts with zip tie touching wall** and **Multiple configurations or add-ons**, with optional reference pictures. Pictures are not required to enable either flag.
 
@@ -114,7 +127,37 @@ Use **Nominations** to recognize teams for **Sportsmanship** and **Energy**. Sel
 
 Specific examples of fair play, respect, helping others, positive enthusiasm and encouragement are more useful than a general compliment. Nomination counts do not determine award winners.
 
-The separate **REF-OS Judging Portal** supports judge groups, conflicts, interview planning, published schedules and private notes. Judges use **Judge login** in the main sidebar with their assigned individual codes.
+All volunteer roles except Skills Display can submit nominations and **Field Notes to Judges**. Field notes include the team, submitter, volunteer position, activity, positive or negative observation, and notes. Team name and organization autofill; leadership sign-off is optional. Authorized judging leadership can review these private notes in the Nominations tab and export them as a PDF.
+
+Emcee season statistics load for elimination teams and remain cached until an explicit refresh. They are announcing references, not official rulings.
+
+The separate **REF-OS Judging Portal** supports judge groups, conflicts, interview planning, published schedules and private notes. Event leadership supplies the appropriate judging access.
+
+## Skills Queue
+
+Open **Skills Queue** and choose the tab for your task:
+
+| Tab | What to do |
+|---|---|
+| **Field controls** | Admins create or remove fields and optionally assign referees. Referees mark a field available when ready for the next team. |
+| **Manage skills line** | Call the next team to the longest-available field, choose another ready field, or turn **Automatic calling** on or off with the toggle. No team number is required. |
+| **Queue display** | Open a public display with the current field call, an optional chime and the skills-line closing countdown. The display can open in its own tab. |
+
+Automatic calling calls one ready field every **8 seconds**, marks it busy, and waits when no fields are ready. Calling runs on the server and continues when the app is minimized or you switch tabs. Referees mark fields available again after each run. The queue is shared across divisions and League sessions and requires REF-OS Cloud.
+
+Admins set the closing time in the collapsed **Skills closing notice** section. The display countdown turns red below five minutes and fills the waiting display in the final minute. Closing entry to the line does not prevent teams already waiting from being called.
+
+## Staff submission QR code
+
+In Cloud mode, open **Event Command Center → Volunteer Access → Staff submission QR / PDF**. The tool loads the current event-wide QR automatically. Use **View QR code PDF** or **Save QR code PDF** to reprint it without replacing it. One QR covers **all divisions** and remains valid until an Admin explicitly requests a replacement or disables it.
+
+Staff without normal event access can scan it with a phone camera to submit:
+
+- Sportsmanship Award nominations.
+- Energy Award nominations.
+- Field Notes to Judges.
+
+No volunteer profile is required. Each form requires the submitter's name and volunteer position. Entries appear in the event's Nominations tab with that attribution; field notes remain private to authorized judging leadership. Staff submission sessions automatically sign out after **20 minutes**, including server enforcement. A page refresh does not restart that timer.
 
 ## League events
 
@@ -128,6 +171,7 @@ Event Command Center brings together configuration, volunteer access, sync, read
 
 - **Export Violations:** the current event's Match Anomaly Log with a summary by rule.
 - **Export nominations:** supported award nomination forms.
+- **Field notes to judges → Export PDF:** private notes using the REF-OS form, including submitter and volunteer position.
 - **Export Event Report:** a summary of available operational records.
 - **Backup All JSON:** a supported event snapshot.
 - **Export Venue Data:** a separate export for records collected in local venue mode.
@@ -157,7 +201,7 @@ Open **Event Command Center → Event Setup & Management → Microsoft Store** i
 - [REF-OS Connect](https://apps.microsoft.com/detail/9PBVDZJLG8SP): Tournament Manager sync and local Venue Server hosting. Keep it running during live TM sync.
 - [REF-OS Judging Portal](https://apps.microsoft.com/detail/9PNQ758JLCCJ): judging groups, interviews, private notes and live nominations. It uses REF-OS Cloud and does not require Connect.
 
-The latest Windows Connect build includes **Open two-event split view** on its start screen and beside Venue Server controls. Choose one event in each panel and start their TM syncs independently. Each panel has its own connection and sync indicator; one Venue Server can host both events. Closing the split window keeps active syncs and hosting running. Reopen it from the system tray. Use **Quit and stop syncing** to shut down.
+Windows Connect includes an **Event workspace** with 2, 4, 6, 8, 12 or 16 panels. Choose an event in each panel and start its TM sync independently. Each panel has its own event session, connection and sync indicator; one Venue Server can host multiple events. Closing the split window keeps active syncs and hosting running. Reopen it from the system tray. Use **Quit and stop syncing** to shut down.
 
 ## Help and contact
 
