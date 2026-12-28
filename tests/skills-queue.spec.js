@@ -7,7 +7,7 @@ test('field toggle marks available and manager acknowledgment returns it to busy
  const toggle=page.getByRole('switch',{name:'Available · Skills 1',exact:true});await toggle.click();await expect(toggle).toBeChecked();await expect(toggle).toBeDisabled();await expect(toggle).toBeEnabled({timeout:5000});
  await page.getByRole('tab',{name:'Manage skills line',exact:true}).click();await page.getByRole('button',{name:'Not sent · keep available',exact:true}).click();await expect(page.getByRole('list',{name:'Available skills fields'}).getByRole('listitem')).toHaveCount(1);
  await expect(page.getByLabel('Team number',{exact:true})).toHaveCount(0);await page.getByRole('button',{name:'Call to this field',exact:true}).click();
- await expect(page.getByText('No fields are available. Wait for a referee to mark a field ready.')).toBeVisible();
+ await expect(page.getByText('Waiting for a field to be ready.')).toBeVisible();
  await page.getByRole('tab',{name:'Field controls',exact:true}).click();await expect(toggle).not.toBeChecked();await toggle.click();await expect(toggle).toBeChecked();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 test('available fields remain ready until acknowledged, ordered by waiting time',async({page})=>{
@@ -43,7 +43,7 @@ test('admin can cancel or confirm field removal; referees cannot see removal con
 
 test('manager sees every available field and can dispatch to a chosen field independently',async({page})=>{
  await mount(page);await page.evaluate(()=>window.makeSeveralReady());await page.getByRole('button',{name:'Refresh',exact:true}).click();await page.getByRole('tab',{name:'Manage skills line',exact:true}).click();
- const list=page.getByRole('list',{name:'Available skills fields',exact:true});await expect(list.getByRole('listitem')).toHaveCount(2);await expect(list.getByRole('heading')).toHaveText(['Skills 1','Skills 2']);
+ const list=page.getByRole('list',{name:'Available skills fields',exact:true});await expect(list.getByRole('listitem')).toHaveCount(2);await expect(list.getByRole('heading')).toHaveText(['Skills 1','Skills 2']);await page.screenshot({path:test.info().outputPath('skills-manager-compact.png'),fullPage:true});
  await list.getByRole('listitem',{name:'Skills 2',exact:true}).getByRole('button',{name:'Call to this field',exact:true}).click();await expect(list.getByRole('listitem')).toHaveCount(1);await expect(list.getByRole('heading')).toHaveText(['Skills 1']);
  const calls=await page.evaluate(()=>window.calls.filter(c=>c.a==='sent'));expect(calls).toHaveLength(1);expect(calls[0].field).toBe('Skills 2');
 });
