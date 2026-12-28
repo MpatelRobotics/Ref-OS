@@ -4,9 +4,20 @@ create table if not exists public.staff_submission_links(
  token_hash text not null unique,session_id uuid references public.league_sessions(id) on delete cascade,division_id integer not null default 0 check(division_id>=0),
  created_by uuid references auth.users(id) on delete set null,created_at timestamptz not null default now(),expires_at timestamptz not null default 'infinity'::timestamptz,revoked_at timestamptz
 );
+-- Keep a protected, recoverable copy so authorized leaders can reprint the same QR.
+alter table public.staff_submission_links add column if not exists display_cipher bytea;
+do $$ begin
+ if not exists(select 1 from vault.secrets where name='staff_submission_display_key') then
+  perform vault.create_secret(encode(extensions.gen_random_bytes(32),'hex'),'staff_submission_display_key');
+ end if;
+end $$;
+create or replace function public.staff_submission_display_key() returns text language sql stable security definer set search_path='' as $$
+ select decrypted_secret from vault.decrypted_secrets where name='staff_submission_display_key'
+$$;
+revoke all on function public.staff_submission_display_key() from public,anon,authenticated;
 -- Preserve all existing printed staff QR codes until explicitly replaced or disabled.
 alter table public.staff_submission_links alter column expires_at set default 'infinity'::timestamptz;
-update public.staff_submission_links set expires_at='infinity'::timestamptz where revoked_at is null;
+update public.staff_submission_links set expires_at='infinity'::timestamptz,division_id=0 where revoked_at is null;
 create table if not exists public.staff_submission_sessions(
  id uuid primary key,link_id uuid not null references public.staff_submission_links(id) on delete cascade,user_id uuid not null references auth.users(id) on delete cascade,
  created_at timestamptz not null default now(),expires_at timestamptz not null default now()+interval '20 minutes',closed_at timestamptz
@@ -29,8 +40,25 @@ begin
  if p_division is null or p_division<0 or p_session is not null and not exists(select 1 from public.league_sessions where id=p_session and event_id=p_event) then raise exception 'Invalid event session or division';end if;
  perform pg_advisory_xact_lock(hashtextextended(p_event::text,0));
  update public.staff_submission_links set revoked_at=now() where event_id=p_event and revoked_at is null;
- insert into public.staff_submission_links(event_id,token_hash,session_id,division_id,created_by) values(p_event,encode(sha256(convert_to(token,'UTF8')),'hex'),p_session,p_division,auth.uid()) returning expires_at into expiry;
+ insert into public.staff_submission_links(event_id,token_hash,session_id,division_id,created_by,display_cipher) values(p_event,encode(sha256(convert_to(token,'UTF8')),'hex'),p_session,0,auth.uid(),extensions.pgp_sym_encrypt(token,public.staff_submission_display_key())) returning expires_at into expiry;
  return jsonb_build_object('token',token,'eventName',label,'expiresAt',expiry);
+end $$;
+create or replace function public.get_staff_submission_link(p_event uuid) returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare l public.staff_submission_links;label text;
+begin
+ if auth.uid() is null or not coalesce(public.has_event_role(p_event,array['admin']),false) then raise exception 'Event Admin access required' using errcode='42501';end if;
+ select name into label from public.events where id=p_event and archived_at is null;if not found then raise exception 'Event unavailable';end if;
+ select * into l from public.staff_submission_links where event_id=p_event and revoked_at is null and expires_at>now() order by created_at desc,id desc limit 1;
+ if not found then return null;end if;
+ return jsonb_build_object('id',l.id,'eventName',label,'sessionId',l.session_id,'divisionId',0,'needsRecovery',l.display_cipher is null,'token',case when l.display_cipher is not null then extensions.pgp_sym_decrypt(l.display_cipher,public.staff_submission_display_key()) end);
+end $$;
+create or replace function public.recover_staff_submission_link(p_event uuid,p_token text) returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+begin
+ if auth.uid() is null or not coalesce(public.has_event_role(p_event,array['admin']),false) then raise exception 'Event Admin access required' using errcode='42501';end if;
+ if coalesce(length(p_token),0)<>72 then raise exception 'Paste the existing staff form link';end if;
+ update public.staff_submission_links set display_cipher=extensions.pgp_sym_encrypt(p_token,public.staff_submission_display_key()) where event_id=p_event and token_hash=encode(sha256(convert_to(p_token,'UTF8')),'hex') and revoked_at is null and expires_at>now();
+ if not found then raise exception 'That link is not the active staff QR for this event';end if;
+ return public.get_staff_submission_link(p_event);
 end $$;
 create or replace function public.revoke_staff_submission_links(p_event uuid) returns void language plpgsql security definer set search_path=public,pg_temp as $$
 begin
@@ -41,9 +69,10 @@ create or replace function public.open_staff_submission_session(p_token text,p_i
 declare l public.staff_submission_links;s public.staff_submission_sessions;label text;
 begin
  if auth.uid() is null or p_id is null or coalesce(length(p_token),0)<>72 then raise exception 'Scan a valid staff QR code';end if;
- select * into l from public.staff_submission_links where token_hash=encode(sha256(convert_to(p_token,'UTF8')),'hex') and revoked_at is null and expires_at>now() for share;
+ select * into l from public.staff_submission_links where token_hash=encode(sha256(convert_to(p_token,'UTF8')),'hex') and revoked_at is null and expires_at>now() for update;
  if not found then raise exception 'This staff QR code has expired or was disabled';end if;
  select name into label from public.events where id=l.event_id and archived_at is null;if not found then raise exception 'Event unavailable';end if;
+ if l.display_cipher is null then update public.staff_submission_links set display_cipher=extensions.pgp_sym_encrypt(p_token,public.staff_submission_display_key()) where id=l.id and display_cipher is null;end if;
  select * into s from public.staff_submission_sessions where id=p_id for update;
  if found then
   if s.user_id<>auth.uid() or s.link_id<>l.id or s.closed_at is not null or s.expires_at<=now() then raise exception 'Staff session ended. Scan the QR code again.';end if;
@@ -86,7 +115,7 @@ begin
  insert into public.staff_submission_receipts(id,guest_session,kind,payload) values(p_id,p_session,p_kind,p_form);
  return p_id;
 end $$;
-revoke all on function public.create_staff_submission_link(uuid,uuid,integer),public.revoke_staff_submission_links(uuid),public.open_staff_submission_session(text,uuid),public.close_staff_submission_session(uuid),public.submit_staff_form(uuid,uuid,text,jsonb) from public,anon;
-grant execute on function public.create_staff_submission_link(uuid,uuid,integer),public.revoke_staff_submission_links(uuid),public.open_staff_submission_session(text,uuid),public.close_staff_submission_session(uuid),public.submit_staff_form(uuid,uuid,text,jsonb) to authenticated;
+revoke all on function public.get_staff_submission_link(uuid),public.recover_staff_submission_link(uuid,text),public.create_staff_submission_link(uuid,uuid,integer),public.revoke_staff_submission_links(uuid),public.open_staff_submission_session(text,uuid),public.close_staff_submission_session(uuid),public.submit_staff_form(uuid,uuid,text,jsonb) from public,anon;
+grant execute on function public.get_staff_submission_link(uuid),public.recover_staff_submission_link(uuid,text),public.create_staff_submission_link(uuid,uuid,integer),public.revoke_staff_submission_links(uuid),public.open_staff_submission_session(text,uuid),public.close_staff_submission_session(uuid),public.submit_staff_form(uuid,uuid,text,jsonb) to authenticated;
 notify pgrst,'reload schema';
 commit;
