@@ -6,7 +6,7 @@ export async function openStaffSession(token,id){
  await authPending;return staffRpc('open_staff_submission_session',{p_token:token,p_id:id});
 }
 export function staffFormUrl(token,origin='https://www.ref-os.fyi'){return `${origin}/?staff=1#${encodeURIComponent(token)}`;}
-export async function saveStaffQrPdf({url,eventName,expiresAt}){
+export async function saveStaffQrPdf({url,eventName}){
  const [{default:QRCode},{PDFDocument,StandardFonts,rgb}]=await Promise.all([import('qrcode'),import('pdf-lib')]);
  const qr=await QRCode.toDataURL(url,{width:1000,margin:4,errorCorrectionLevel:'M'}),pdf=await PDFDocument.create(),page=pdf.addPage([612,792]);
  const font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold),image=await pdf.embedPng(qr);
@@ -14,6 +14,6 @@ export async function saveStaffQrPdf({url,eventName,expiresAt}){
  text('REF-OS',740,30,true);text('Event staff submissions',704,22,true);
  const words=String(eventName).split(/\s+/);let lines=[''];for(const word of words){const i=lines.length-1;if((lines[i]+' '+word).length>65)lines.push(word);else lines[i]+=(lines[i]?' ':'')+word;}lines.slice(0,3).forEach((line,i)=>text(line,670-i*18,14));
  page.drawImage(image,{x:136,y:285,width:340,height:340});
- ['Scan with your phone camera. No REF-OS profile required.','Sportsmanship Award | Energy Award | Field note to judges','Enter your name and volunteer position on the form.','Your submission session signs out automatically after 20 minutes.','Staff submission access only. Share with event volunteers.',`QR expires ${new Date(expiresAt).toLocaleDateString()}. Event Admins can disable it.`].forEach((line,i)=>text(line,252-i*26,12));
+ ['Scan with your phone camera. No REF-OS profile required.','Sportsmanship Award | Energy Award | Field note to judges','Enter your name and volunteer position on the form.','Your submission session signs out automatically after 20 minutes.','Staff submission access only. Share with event volunteers.','QR stays valid until event leadership replaces or disables it.'].forEach((line,i)=>text(line,252-i*26,12));
  pdf.setTitle('REF-OS staff submission QR');const blob=new Blob([await pdf.save()],{type:'application/pdf'}),href=URL.createObjectURL(blob),a=document.createElement('a');a.href=href;a.download='REF-OS-Staff-Forms-QR.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(href),1000);
 }

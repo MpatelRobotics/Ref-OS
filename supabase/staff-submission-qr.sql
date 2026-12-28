@@ -2,8 +2,11 @@ begin;
 create table if not exists public.staff_submission_links(
  id uuid primary key default gen_random_uuid(),event_id uuid not null references public.events(id) on delete cascade,
  token_hash text not null unique,session_id uuid references public.league_sessions(id) on delete cascade,division_id integer not null default 0 check(division_id>=0),
- created_by uuid references auth.users(id) on delete set null,created_at timestamptz not null default now(),expires_at timestamptz not null default now()+interval '7 days',revoked_at timestamptz
+ created_by uuid references auth.users(id) on delete set null,created_at timestamptz not null default now(),expires_at timestamptz not null default 'infinity'::timestamptz,revoked_at timestamptz
 );
+-- Preserve all existing printed staff QR codes until explicitly replaced or disabled.
+alter table public.staff_submission_links alter column expires_at set default 'infinity'::timestamptz;
+update public.staff_submission_links set expires_at='infinity'::timestamptz where revoked_at is null;
 create table if not exists public.staff_submission_sessions(
  id uuid primary key,link_id uuid not null references public.staff_submission_links(id) on delete cascade,user_id uuid not null references auth.users(id) on delete cascade,
  created_at timestamptz not null default now(),expires_at timestamptz not null default now()+interval '20 minutes',closed_at timestamptz
@@ -25,7 +28,7 @@ begin
  select name into label from public.events where id=p_event and archived_at is null;if not found then raise exception 'Event unavailable';end if;
  if p_division is null or p_division<0 or p_session is not null and not exists(select 1 from public.league_sessions where id=p_session and event_id=p_event) then raise exception 'Invalid event session or division';end if;
  perform pg_advisory_xact_lock(hashtextextended(p_event::text,0));
- update public.staff_submission_links set revoked_at=now() where event_id=p_event and session_id is not distinct from p_session and division_id=p_division and revoked_at is null;
+ update public.staff_submission_links set revoked_at=now() where event_id=p_event and revoked_at is null;
  insert into public.staff_submission_links(event_id,token_hash,session_id,division_id,created_by) values(p_event,encode(sha256(convert_to(token,'UTF8')),'hex'),p_session,p_division,auth.uid()) returning expires_at into expiry;
  return jsonb_build_object('token',token,'eventName',label,'expiresAt',expiry);
 end $$;

@@ -17,6 +17,6 @@ export default function VolunteerProfileForm({me={},refereeRequired=false,onSave
     {usePhone&&<div><label className="block text-sm font-semibold">Phone number<input type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={e=>setPhone(e.target.value)} className={inputClass}/></label><p className="mt-1 text-xs text-slate-500">Visible in the Event Contact Directory.</p></div>}
     {refereeRequired&&<fieldset><legend className="mb-1 text-sm font-semibold">Referee assignment (required)</legend>{[["skills","Skills Referee"],["match","Match Referee"],["both","Both"]].map(([value,label])=><label key={value} className="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="referee-assignment" required value={value} checked={assignment===value} onChange={()=>setAssignment(value)}/>{label}</label>)}</fieldset>}
     {error&&<p role="alert" className="text-sm text-red-600">{error}</p>}
-    <button disabled={!valid||saving} className="w-full rounded-lg bg-slate-900 py-2.5 font-semibold text-white disabled:bg-slate-300">{saving?"Saving…":submitLabel}</button>
+    <button disabled={!valid||saving} className="w-full rounded-lg bg-slate-900 py-2.5 font-semibold text-white disabled:bg-slate-300">{saving?"Savingâ€¦":submitLabel}</button>
   </form>;
 }

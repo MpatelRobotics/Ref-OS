@@ -7482,11 +7482,11 @@ function JudgingView({ judgeNoteSubmit, judgeNotes, noms, viols, teamName, final
                   <div className="border-t border-slate-100 divide-y divide-slate-100 dark:divide-slate-700">
                     {row.noms.sort((a, b) => b.createdAt - a.createdAt).map((n) => (
                       <div key={n.id} className="px-4 py-2.5 text-sm">
-                        <div className="flex items-center gap-2 text-xs text-slate-400">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
                           {league && <span className="font-semibold">{league.sessionName(n.sessionId || league.legacySessionId) || "Earlier league nomination"}</span>}
                           {fmtMatch(n.match) && <span className="font-mono font-semibold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">{fmtMatch(n.match)}</span>}
-                          {n.by && <span className="flex items-center gap-1"><UserCircle2 size={12} /> {n.by}</span>}
-                          {n.byRole && <span className={`text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-md border ${roleChip(n.byRole)}`}>{n.byRole}</span>}
+                          {n.by && <span className="flex items-center gap-1"><UserCircle2 size={12} /> Submitted by {n.by}</span>}
+                          {n.byRole && <span title="Volunteer position" className={`text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-md border ${roleChip(n.byRole)}`}>{n.byRole}</span>}
                           <span className="ml-auto">{fmtTime(n.createdAt)}</span>
                           {!emcee && <button onClick={() => { if (confirm("Remove this nomination?")) onDeleteNom(n.id); }} className="refos-destructive-icon"><Trash2 size={14} /></button>}
                         </div>
@@ -8382,7 +8382,7 @@ function FeaturesGuide({ isHighlander = true }) {
           <Li><b>Field Name Configurator</b> — replace Field 1, Field 2, and Field 3 with the competition field names shown throughout Ref OS without changing the imported schedule.</Li>
           <Li><b>Event Contact Directory</b> — shared names, roles, phone numbers, email, locations, and notes for event contacts. Admins can edit and reorder it.</Li>
           <Li><b>Role access codes</b> — generate, display, print, QR encode, or disable event role codes.</Li>
-          <Li><b>Staff submission QR / PDF</b> — in Cloud mode, create a seven-day staff QR code for Sportsmanship and Energy nominations and private field notes to judges. Staff enter their name and position without profile setup. Each session ends after 20 minutes. Admins can disable codes at any time.</Li>
+          <Li><b>Staff submission QR / PDF</b> — in Cloud mode, create a staff QR code that stays valid until an Admin or Developer replaces or disables it for Sportsmanship and Energy nominations and private field notes to judges. Staff enter their name and position without profile setup. Each session ends after 20 minutes. Admins can disable codes at any time.</Li>
           <Li><b>Pre Event System Test</b> — checks browser storage, service worker readiness, database read/write, realtime sync, Tournament Manager parsing, PDF generation, and other event-critical functions.</Li>
           <Li><b>Two Device Sync Test</b> — verifies that two Ref-OS devices can exchange a live probe and acknowledgement through the event backend.</Li>
           <Li><b>Event Diagnostic Report</b> — displays the app, device, event, storage, network, and sync snapshot and can copy or download the report as JSON.</Li>
