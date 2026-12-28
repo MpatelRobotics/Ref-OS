@@ -219,6 +219,6 @@ Use **Settings → LOGOUT** when leaving a shared device. Check pending work fir
 
 REF-OS was created by **Maharshi Patel**. If substantial portions of its code, architecture, interface or workflows are reused, please credit **REF-OS by Maharshi Patel** and link to this repository where practical.
 
-This repository does not currently include a software license. Contact the author before reusing the code in another project.
+Copyright (C) 2026 Maharshi Patel. Licensed under the GNU Affero General Public License v3.0. See [LICENSE](LICENSE).
 
 VEX, VEX Robotics and related names and marks belong to their respective owners. Public availability does not imply endorsement or maintenance by those organizations.
