@@ -862,8 +862,9 @@ export default function App() {
   const [meName, setMeName] = useState(() => readIdentity(activeEventId).nickname || "");
   const [meFullName, setMeFullName] = useState(() => readIdentity(activeEventId).fullName || "");
   const [mePhone, setMePhone] = useState(() => readIdentity(activeEventId).phone || "");
+  const [refereeAssignment,setRefereeAssignment] = useState(() => readIdentity(activeEventId).refereeAssignment || "");
   // Full developer access uses its fixed identity. NJ-scoped access uses a personal event profile.
-  const who = isDemoEvent(activeEventId) ? DEMO_IDENTITY : globalAdmin ? {nickname:"GLOBAL",fullName:"GLOBAL",phone:""} : isFullDeveloper(developer) ? fixedDeveloperIdentity(developer) : { nickname: meName, fullName: meFullName, phone: mePhone };
+  const who = isDemoEvent(activeEventId) ? DEMO_IDENTITY : globalAdmin ? {nickname:"GLOBAL",fullName:"GLOBAL",phone:""} : isFullDeveloper(developer) ? fixedDeveloperIdentity(developer) : { nickname: meName, fullName: meFullName, phone: mePhone, refereeAssignment };
   const [event, setEvent] = useState(null);
   const [loadErr, setLoadErr] = useState(false);
   const [eventLoadAttempt,setEventLoadAttempt]=useState(0);
@@ -885,6 +886,7 @@ export default function App() {
     setMeName(identity.nickname || "");
     setMeFullName(identity.fullName || "");
     setMePhone(identity.phone || "");
+    setRefereeAssignment(identity.refereeAssignment || "");
   }, [activeEventId]);
 
   useEffect(() => {
@@ -1077,6 +1079,7 @@ export default function App() {
             setMeName("");
             setMeFullName("");
             setMePhone("");
+            setRefereeAssignment("");
           }
           localStorage.setItem(key, version);
         }
@@ -1133,21 +1136,22 @@ export default function App() {
     setDeveloper(serverRole === "admin" ? developerSession || false : false);
     setGlobalAdmin(serverRole === "admin" && globalSession);
     setPairedSession(pairedAccess);
-    if(developerSession === "NJ"){setMeName("");setMeFullName("");setMePhone("");}
+    if(developerSession === "NJ"){setMeName("");setMeFullName("");setMePhone("");setRefereeAssignment("");}
     setRole(uiRole);
     setUnlocked(true);
   };
 
-  const saveIdentity = async ({ nickname, fullName, phone = "" }) => {
+  const saveIdentity = async ({ nickname, fullName, phone = "", refereeAssignment: assignment = "" }) => {
     if (globalAdmin||isFullDeveloper(developer)) return; // Full developer identity is fixed; NJ users create their own profile.
-    const cleanNickname = String(nickname || "").trim();
+    const cleanNickname = String(nickname || fullName || "").trim();
     const cleanFullName = String(fullName || "").trim();
     if (activeEventId === EVENT_ID) {
       localStorage.setItem("refName", cleanNickname);
       localStorage.setItem("refFullName", cleanFullName);
       localStorage.setItem("refPhone", String(phone || "").trim());
     }
-    localStorage.setItem(identityKey(activeEventId), JSON.stringify({ nickname: cleanNickname, fullName: cleanFullName, phone: String(phone || "").trim() }));
+    localStorage.setItem(identityKey(activeEventId), JSON.stringify({ nickname: cleanNickname, fullName: cleanFullName, phone: String(phone || "").trim(), refereeAssignment: assignment }));
+    setRefereeAssignment(assignment);
     setMeName(cleanNickname);
     setMeFullName(cleanFullName);
     setMePhone(String(phone || "").trim());
@@ -1269,7 +1273,8 @@ export default function App() {
     }} />;
   if (role === "skills_display") return <SkillsQueue key={activeEventId} eventId={activeEventId} eventName={event?.name || activeChoice?.name || "Skills Display"} displayOnly lockedDisplay onExitDisplay={lockToEventLogin}/>;
   if (!identityChecked) return <FullPage>Checking volunteer profile…</FullPage>;
-  if (!isDemoEvent(activeEventId) && !globalAdmin && !isFullDeveloper(developer) && (!meName || !meFullName)) return <NameScreen onIdentity={saveIdentity} />;
+  const refereeProfileRequired = role === "ref" && sessionStorage.getItem("refosAdmin") !== "1";
+  if (!isDemoEvent(activeEventId) && !globalAdmin && !isFullDeveloper(developer) && (!meName || !meFullName || refereeProfileRequired && !["skills","match","both"].includes(refereeAssignment))) return <NameScreen me={who} refereeRequired={refereeProfileRequired} onIdentity={saveIdentity} />;
   if (loadErr) return (
     <FullPage>
       <div className="max-w-sm">
@@ -1298,7 +1303,7 @@ export default function App() {
     if(isVenueMode())rememberVerifiedAccess(id,access);
     chooseEvent(id);
   };
-  const renderTracker = (league = null) => <Tracker key={`${event.id}:${syncMode}${league ? `:${league.session.id}` : ""}`} league={league} pairedEventSelector={<PairedEventSwitcher eventId={activeEventId} onSwitch={switchPairedEvent}/>} initialEvent={event} meName={who.nickname} meFullName={who.fullName} mePhone={who.phone} isDeveloper={developer} isGlobalAdmin={globalAdmin} role={role} theme={theme} onToggleTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} textScale={textScale} onCycleTextSize={cycleTextSize} onEditName={saveIdentity} onLock={lock} onLockToEventLogin={lockToEventLogin} onChooseEvent={chooseAnotherEvent}
+  const renderTracker = (league = null) => <Tracker key={`${event.id}:${syncMode}${league ? `:${league.session.id}` : ""}`} league={league} pairedEventSelector={<PairedEventSwitcher eventId={activeEventId} onSwitch={switchPairedEvent}/>} initialEvent={event} meName={who.nickname} meFullName={who.fullName} mePhone={who.phone} refereeAssignment={who.refereeAssignment} isDeveloper={developer} isGlobalAdmin={globalAdmin} role={role} theme={theme} onToggleTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} textScale={textScale} onCycleTextSize={cycleTextSize} onEditName={saveIdentity} onLock={lock} onLockToEventLogin={lockToEventLogin} onChooseEvent={chooseAnotherEvent}
     onEventArchived={() => setArchivedNoticeId(event.id)} onArchivedBySelf={chooseAnotherEvent}
     onEventFormatChanged={(updated) => setEvent((current) => ({ ...current, ...(updated || {}), format: "league" }))} />;
   // League events choose (or follow) a session before the workspace opens. Tournaments are unchanged.
@@ -1868,7 +1873,7 @@ function Tracker(props) {
   </EventTmSync>;
 }
 // Event workspace: state and actions belong to the selected event, division, and league session.
-function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divisionSelector=null, pairedEventSelector=null, onSaveDivisions, onDiscoverTmDivisions, league = null, initialEvent, meName, meFullName, mePhone, isDeveloper = false, isGlobalAdmin = false, role, theme, onToggleTheme, textScale, onCycleTextSize, onEditName, onLock, onLockToEventLogin, onChooseEvent, onEventArchived, onArchivedBySelf, onEventFormatChanged }) {
+function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divisionSelector=null, pairedEventSelector=null, onSaveDivisions, onDiscoverTmDivisions, league = null, initialEvent, meName, meFullName, mePhone, refereeAssignment, isDeveloper = false, isGlobalAdmin = false, role, theme, onToggleTheme, textScale, onCycleTextSize, onEditName, onLock, onLockToEventLogin, onChooseEvent, onEventArchived, onArchivedBySelf, onEventFormatChanged }) {
   // League events: this workspace is bound to ONE league session (league.session). Session-scoped
   // reads and writes are limited to it by api.js; null for Tournament events.
   const leagueSessionId = league?.session?.id || null;
@@ -2339,6 +2344,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
       fullName: meFullName.trim(),
       role: myRole,
       phone: String(mePhone || "").trim(),
+      ...(role === "ref" && !adminUnlocked ? {refereeAssignment} : {}),
     };
     const signature = JSON.stringify(profile);
     const storageKey = `refosVolunteerContactSynced:${eventId}:${isGlobalAdmin ? "refos-global-admin" : isFullDeveloper(isDeveloper) ? (isDeveloper === "REF-OS" ? "refos-service" : "refos-developer") : currentUserId}`;
@@ -2352,7 +2358,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
       })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [ready, currentUserId, eventId, meName, meFullName, mePhone, myRole, isDeveloper]);
+  }, [ready, currentUserId, eventId, meName, meFullName, mePhone, myRole, isDeveloper, refereeAssignment, role, adminUnlocked]);
   const baseRoleCodeConfig = eventSettings?.role_access_codes?.value || latestRoleAccessConfig(fieldLog).config;
   const roleCodeLabels = { ref: "Referee", judge: "Judge Advisor", emcee: "Emcee" };
   const latestRoleCodeUpdates = (() => {
@@ -5091,7 +5097,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
         onClose={() => setShowTeamScanner(false)}
       />}
       {logFor !== null && (
-        <LogModal requiredRobotPhotos={requiredRobotPhotos} isIQ={isIQ} teams={teams} viols={viols} presetTeam={logFor || null} knownRules={knownRules} me={{ name: meName }} lastMatch={lastMatch} event={{...event,competitionProgram}} matches={matches} presetMatch={logMatch} rules={workflowRules} onOpenPhoto={setLightbox} fieldNames={fieldNames}
+        <LogModal preferSkills={role === "ref" && !adminUnlocked && refereeAssignment === "skills"} requiredRobotPhotos={requiredRobotPhotos} isIQ={isIQ} teams={teams} viols={viols} presetTeam={logFor || null} knownRules={knownRules} me={{ name: meName }} lastMatch={lastMatch} event={{...event,competitionProgram}} matches={matches} presetMatch={logMatch} rules={workflowRules} onOpenPhoto={setLightbox} fieldNames={fieldNames}
           onSetName={() => openIdentityEditor()} onClose={() => { setLogFor(null); setLogMatch(null); }}
           onSave={async (form) => { const team = await upsertTeam(form.team || form.newNumber, form.newName); await saveViolation({ ...form, team }); resetViewport(); setLogFor(null); setLogMatch(null); }} />
       )}
@@ -5112,7 +5118,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
           onSave={async (form) => { const team = await upsertTeam(form.team || form.newNumber, form.newName); await addNomination({ ...form, team }); setNominating(null); }} />
       )}
       {addTeam && <AddTeamModal onClose={() => setAddTeam(false)} onSave={async (num, name) => { await upsertTeam(num, name); setAddTeam(false); }} />}
-      {showIdentity && <IdentityModal me={{ nickname: meName, fullName: meFullName, phone: mePhone }} onSave={async (identity) => { await onEditName(identity); setShowIdentity(false); }} onClose={() => setShowIdentity(false)} />}
+      {showIdentity && <IdentityModal refereeRequired={role === "ref" && !adminUnlocked} me={{ nickname: meName, fullName: meFullName, phone: mePhone, refereeAssignment }} onSave={async (identity) => { await onEditName(identity); setShowIdentity(false); }} onClose={() => setShowIdentity(false)} />}
       {showHelpRequest && <HelpRequestModal fieldLocations={fieldLocations} fieldNames={fieldNames} onSend={sendHelpRequest} onClose={() => setShowHelpRequest(false)} />}
       {showNotificationPreferences && createPortal(
         <div className="fixed inset-0 z-[90] bg-black/45 flex items-end sm:items-center justify-center" onClick={() => setShowNotificationPreferences(false)}>
@@ -5727,7 +5733,7 @@ function ByRule({ viols, rulebook }) {
 }
 
 /* ============================ LOG MODAL ============================ */
-function LogModal({ requiredRobotPhotos, isIQ = false, practice = false, teams, viols, presetTeam, knownRules, me, lastMatch, event, matches, presetMatch, rules, onOpenPhoto, edit, onSetName, onClose, onSave, fieldNames = DEFAULT_FIELD_NAMES }) {
+function LogModal({ preferSkills = false, requiredRobotPhotos, isIQ = false, practice = false, teams, viols, presetTeam, knownRules, me, lastMatch, event, matches, presetMatch, rules, onOpenPhoto, edit, onSetName, onClose, onSave, fieldNames = DEFAULT_FIELD_NAMES }) {
   const ruleBook = useMemo(() => {
     const m = {}; for (const r of (rules || [])) m[r.code] = r.desc; return m;
   }, [rules]);
@@ -5740,8 +5746,8 @@ function LogModal({ requiredRobotPhotos, isIQ = false, practice = false, teams, 
   const [newNumber, setNewNumber] = useState("");
   const [newName, setNewName] = useState("");
   const teamScopedMatches = !edit && !!presetTeam;
-  const [matchPhase, setMatchPhase] = useState((edit && edit.match?.phase) || (presetMatch?.phase) || (teamScopedMatches ? "none" : (lastMatch?.phase || "qual")));
-  const [matchNum, setMatchNum] = useState((edit && edit.match?.num) || (presetMatch && presetMatch.num != null ? String(presetMatch.num) : (teamScopedMatches ? "" : (lastMatch?.num || ""))));
+  const [matchPhase, setMatchPhase] = useState((edit && edit.match?.phase) || (!edit && preferSkills ? "skills" : (presetMatch?.phase) || (teamScopedMatches ? "none" : (lastMatch?.phase || "qual"))));
+  const [matchNum, setMatchNum] = useState(edit ? (edit.match?.num ?? "") : preferSkills ? "" : (presetMatch && presetMatch.num != null ? String(presetMatch.num) : (teamScopedMatches ? "" : (lastMatch?.num || ""))));
   const [type] = useState((edit && edit.type) || "minor");
   const [selectedRules, setSelectedRules] = useState(() => {
     const codes = splitRuleCodes((edit && edit.code) || "");
@@ -8319,7 +8325,7 @@ function FeaturesGuide({ isHighlander = true }) {
           {isHighlander && <Li><b>Permanent Admin keypad code</b> — the fixed event Admin code can be entered directly on the keypad. Generated volunteer codes use the pattern number, letter A-D, number, number.</Li>}
           <Li><b>QR login</b> — admins can generate a QR login card for a role access code. QR creation and QR decoding are local to Ref-OS; the actual login still verifies access with Supabase.</Li>
         </ul>
-        <p>After login, create a profile with a <b>nickname</b> plus required first and last name. Ref OS uses the nickname throughout the live app. The full name appears in the Event Contact Directory and on official violation and judging exports.</p>
+        <p>After login, enter your first and last name. Use the checkboxes to optionally add a nickname or phone number. Referee sign-ins must choose Skills Referee, Match Referee, or Both. Skills-only referees start new violations in Skills; other contexts remain available. Ref OS uses your nickname when provided, otherwise your full name. The full name appears in the Event Contact Directory and on official violation and judging exports.</p>
       </Section>
 
       <Section icon={Download} title="Microsoft Store apps">
@@ -8375,7 +8381,7 @@ function FeaturesGuide({ isHighlander = true }) {
           <Li><b>Two Device Sync Test</b> — verifies that two Ref-OS devices can exchange a live probe and acknowledgement through the event backend.</Li>
           <Li><b>Event Diagnostic Report</b> — displays the app, device, event, storage, network, and sync snapshot and can copy or download the report as JSON.</Li>
           <Li><b>Failed Sync Items</b> — permanent offline write failures are retained so an Admin can retry or discard them instead of silently losing the entry.</Li>
-          <Li><b>Reset Volunteer Sign Ins</b> — signs out every event member, clears volunteer profiles and stale assignments, and requires a fresh nickname, first name, and last name on the next login without deleting event records.</Li>
+          <Li><b>Reset Volunteer Sign Ins</b> — signs out every event member, clears volunteer profiles and stale assignments, and requires a fresh profile with first and last name on the next login without deleting event records.</Li>
           <Li><b>Rankings tab</b> — Admins can review qualification order and Skills Challenge scores, with a button to import skills standings. The TM Sync Center imports both types of rankings separately.</Li>
           <Li><b>Event setup, TM Sync Center, exports, backup, Activity feed, violation rankings, and Clear event data</b> are also accessed from the Command Center.</Li>
         </ul>
