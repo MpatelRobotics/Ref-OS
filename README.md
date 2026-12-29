@@ -8,6 +8,12 @@ REF-OS is a shared workspace for the volunteers who keep VEX events moving. Refe
 
 It supports **V5RC, VEX U, VEX IQ and VEX AIR**, with independent event workspaces, divisions and League sessions.
 
+## Featured event tools
+
+- **[Skills Queue](#skills-queue):** referees mark fields ready, line managers call the next team manually or enable automatic calls every **8 seconds**, and a separate display shows field calls, a chime and the line-closing countdown.
+- **[16+ divisions per event](#event-setup-and-divisions):** add and name divisions, customize their fields and switch between division workspaces without creating separate events.
+- **[Staff submission QR codes](#staff-submission-qr-code):** event staff can submit Sportsmanship and Energy nominations or Field Notes to Judges without creating a profile. One reusable QR covers every division and can be viewed or downloaded as a PDF.
+
 > REF-OS is an independent project. It is not an official product of VEX Robotics, Innovation First International, or the Robotics Education & Competition Foundation.
 
 ## Get started
@@ -53,9 +59,11 @@ Admins use **Settings → Event Command Center → Event Setup & Management → 
 
 - Set the competition program, event name, short name, country, state or region, and timezone.
 - Upload a logo or provide its image address, choose an accent color, and review the preview.
-- Select or add divisions, name each division, and configure its competition fields. Events support 12 or more divisions.
+- Select or add divisions, name each division, and configure its competition fields. Events support **16 or more divisions**; 16 is not a fixed limit.
 - Choose required robot picture views. Selecting no required views makes every picture optional.
 - Review the program's match-count and elimination options, then **Save Settings**.
+
+Use the division selector to move between divisions within the event. Each division can have its own name and competition-field labels. The skills queue and staff submission QR are shared across the event.
 
 Custom division and field display names remain saved across app updates and VEX or TM sync. Synced schedules determine the available match fields and counts. Renaming a display label does not move match or incident records.
 
@@ -144,6 +152,8 @@ Open **Skills Queue** and choose the tab for your task:
 | **Queue display** | Open a public display with the current field call, an optional chime and the skills-line closing countdown. The display can open in its own tab. |
 
 Automatic calling calls one ready field every **8 seconds**, marks it busy, and waits when no fields are ready. Calling runs on the server and continues when the app is minimized or you switch tabs. Referees mark fields available again after each run. The queue is shared across divisions and League sessions and requires REF-OS Cloud.
+
+Field controls keep fields in numerical order. A **Skills Display** login opens only the queue display, making it suitable for a dedicated screen.
 
 Admins set the closing time in the collapsed **Skills closing notice** section. The display countdown turns red below five minutes and fills the waiting display in the final minute. Closing entry to the line does not prevent teams already waiting from being called.
 
