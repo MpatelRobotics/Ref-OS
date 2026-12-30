@@ -98,6 +98,7 @@ import { ROBOT_PHOTO_SLOTS, normalizeRequiredRobotPhotos, robotPhotoSlots } from
 import { compressRobotPhoto } from "./photoCompression";
 import * as photoCache from "./photoCache";
 import CommandCenter from "./components/CommandCenter.jsx";
+const EventOnboardingQr = React.lazy(() => import("./components/EventOnboardingQr.jsx"));
 const StaffSubmissionQr = React.lazy(() => import("./components/StaffSubmissionQr.jsx"));
 import {formatLinkedEventDates} from "./eventDates.js";
 import AutoEventDates from "./components/AutoEventDates.jsx";
@@ -2221,6 +2222,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
   const [showEventManagement, setShowEventManagement] = useState(false);
   const [showOfflineTest, setShowOfflineTest] = useState(false);
   const [showCommandCenter, setShowCommandCenter] = useState(false);
+  const [showEventQr,setShowEventQr] = useState(false);
   const [showStaffForms,setShowStaffForms] = useState(false);
   const [commandCenterGroup,setCommandCenterGroup]=useState('');
   const [commandCenterChildOpen, setCommandCenterChildOpen] = useState(false);
@@ -2273,6 +2275,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
 
   const returnToCommandCenter = () => {
     setShowStaffForms(false);
+    setShowEventQr(false);
     setShowCountdownSetup(false);
     setShowEventSettings(false);
     setShowEventManagement(false);
@@ -5334,6 +5337,7 @@ const row = await targetApi.upsertEventSetting(eventId, 'tm_field_activity', com
           }} />
       )}
       {showOfflineTest && adminUnlocked && <OfflineReadinessModal onClose={() => commandCenterChildOpen ? returnToCommandCenter() : setShowOfflineTest(false)} />}
+      {showEventQr && adminUnlocked && <React.Suspense fallback={<p>Opening event QR...</p>}><EventOnboardingQr eventId={eventId} eventName={event?.name || "Event"} onClose={()=>{setShowEventQr(false);returnToCommandCenter();}}/></React.Suspense>}
       {showStaffForms && adminUnlocked && <React.Suspense fallback={<p>Opening staff QR tool…</p>}><StaffSubmissionQr eventId={eventId} sessionId={leagueSessionId||null} onClose={()=>{setShowStaffForms(false);returnToCommandCenter();}}/></React.Suspense>}
       {showCommandCenter && adminUnlocked && <CommandCenter vexEventCode={eventSettings?.vex_event?.value?.code || event?.vexEventCode} tmActivity={{...eventSettings?.tm_field_activity?.value,timing:eventSettings?.tm_match_timing?.value?.rows || []}} tmTimes={eventSettings?.tm_match_times?.value?.rows || []} eventTimezone={eventSettings?.event_timezone?.value?.zone || "UTC"} radioData={eventSettings.event_radios?.value} onSaveRadios={saveRadios} group={commandCenterGroup} onGroupChange={setCommandCenterGroup} extraTools={<EventArchiveTools eventId={eventId} eventName={event?.name||'Event'} divisions={divisionCatalog} isLeague={Boolean(league)}/>} readinessTools={<OfflineEventTools eventId={eventId} sessionId={leagueSessionId} division={divisionId} teams={teams} matches={matches} failed={failedSyncItems} onRetry={retryFailedSync}/>} matches={matches} viols={viols} fieldLog={fieldLog} presence={presence} roster={refRoster}
         eventMembers={eventMembers} meName={meName} onSetAdmin={setVolunteerAdmin}
@@ -5351,6 +5355,7 @@ const row = await targetApi.upsertEventSetting(eventId, 'tm_field_activity', com
         onContactDirectory={() => openCommandCenterTool(() => setShowContactDirectory(true))}
         onRoleCodes={() => openCommandCenterTool(() => setShowRoleCodeManager(true))}
         brand={brand}
+        onEventQr={() => openCommandCenterTool(() => setShowEventQr(true))}
         onStaffForms={!venueMode ? () => openCommandCenterTool(() => setShowStaffForms(true)) : undefined}
         onEventSettings={() => openCommandCenterTool(() => setShowEventSettings(true))}
         onEventManagement={() => openCommandCenterTool(() => setShowEventManagement(true))}

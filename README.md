@@ -157,6 +157,10 @@ Field controls keep fields in numerical order. A **Skills Display** login opens 
 
 Admins set the closing time in the collapsed **Skills closing notice** section. The display countdown turns red below five minutes and fills the waiting display in the final minute. Closing entry to the line does not prevent teams already waiting from being called.
 
+## Event sign-in QR code
+
+Open **Event Command Center → Volunteer Access → Event sign-in QR / PDF** to view or download a printable QR for volunteer onboarding. Scanning opens REF-OS directly to that event, across all divisions. Volunteers still sign in with their event role code and complete their profile if needed. The event link stays the same; it contains no login code and grants no additional access. Use **Open PDF to print** from the preview to print copies.
+
 ## Staff submission QR code
 
 In Cloud mode, open **Event Command Center → Volunteer Access → Staff submission QR / PDF**. The tool loads the current event-wide QR automatically. Use **View QR code PDF** or **Save QR code PDF** to reprint it without replacing it. One QR covers **all divisions** and remains valid until an Admin explicitly requests a replacement or disables it.
