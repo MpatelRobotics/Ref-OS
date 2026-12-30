@@ -132,3 +132,16 @@ test('leadership saves the shared automatic call interval while running; referee
  await page.getByRole('button',{name:'Refresh',exact:true}).click();await expect(input).toHaveValue('12');
  await mount(page);await page.getByRole('tab',{name:'Manage skills line',exact:true}).click();await expect(page.getByRole('spinbutton',{name:'Seconds between calls'})).toHaveCount(0);
 });
+
+test('next field countdown ticks each second and disappears when automatic calling stops or no fields are ready',async({page})=>{
+ await page.clock.install();await mount(page,true);await page.evaluate(()=>window.makeSeveralReady());await page.getByRole('button',{name:'Refresh',exact:true}).click();await page.getByRole('tab',{name:'Manage skills line',exact:true}).click();
+ const timer=page.getByRole('timer',{name:'Time until next field call'});await expect(timer).toHaveCount(0);
+ await page.getByRole('spinbutton',{name:'Seconds between calls'}).fill('20');await page.getByRole('button',{name:'Save interval',exact:true}).click();await page.getByRole('switch',{name:'Automatic calling',exact:true}).click();await expect(timer).toHaveText('Next field call in 0:20');
+ await page.clock.runFor(1000);await expect(timer).toHaveText('Next field call in 0:19');await page.clock.runFor(1000);await expect(timer).toHaveText('Next field call in 0:18');
+ await page.getByRole('button',{name:'Refresh',exact:true}).click();await expect(timer).toHaveText('Next field call in 0:18');
+ await page.getByRole('spinbutton',{name:'Seconds between calls'}).fill('8');await page.getByRole('button',{name:'Save interval',exact:true}).click();await expect(timer).toHaveText('Next field call in 0:06');
+ await page.screenshot({path:test.info().outputPath('skills-next-call-countdown.png'),fullPage:true});
+ await page.getByRole('switch',{name:'Automatic calling',exact:true}).click();await expect(timer).toHaveCount(0);await page.getByRole('switch',{name:'Automatic calling',exact:true}).click();await expect(timer).toBeVisible();
+ await page.clock.runFor(8000);await page.getByRole('button',{name:'Refresh',exact:true}).click();await expect(timer).toHaveCount(0);await expect(page.getByText('Waiting for a field to be ready.',{exact:true})).toBeVisible();
+ await page.evaluate(()=>window.failQueue=true);await page.getByRole('button',{name:'Refresh',exact:true}).click();await expect(timer).toHaveCount(0);
+});
