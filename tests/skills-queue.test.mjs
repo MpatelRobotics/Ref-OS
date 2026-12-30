@@ -33,6 +33,7 @@ test('skills queue enforces admin setup, optional assignments, atomic dispatch a
  await db.query('select skills_queue_set_automatic($1,false,$2)',[event,'Staff']);assert.equal((await snap()).automaticCalling,false);assert.equal((await db.query('select count(*)::int as count from cron.job')).rows[0].count,0);await who(bob,'judge');await assert.rejects(db.query('select skills_queue_set_automatic($1,true,$2)',[event,'Staff']),/access required/);await who(alice);
  // Leadership can change the server interval without restarting or re-enabling calling.
  const intervalSql=readFileSync(new URL('../supabase/skills-queue-call-interval.sql',import.meta.url),'utf8');await db.exec(intervalSql);await db.exec(intervalSql);
+ const countdownSql=readFileSync(new URL('../supabase/skills-queue-countdown.sql',import.meta.url),'utf8');await db.exec(countdownSql);await db.exec(countdownSql);
  assert.equal((await snap()).automaticIntervalSeconds,8);
  await who(bob,'skills_display');assert.deepEqual((await snap()).fields,[]);assert.deepEqual((await snap()).activity,[]);await assert.rejects(db.query('select skills_queue_set_interval($1,30)',[event]),/Admin access/);await who(alice);
  await assert.rejects(db.query('select skills_queue_set_interval($1,30)',[event]),/Admin access/);
@@ -42,10 +43,12 @@ test('skills queue enforces admin setup, optional assignments, atomic dispatch a
  await db.query('select skills_queue_set_interval($1,30)',[event]);assert.equal((await snap()).automaticCalling,false);assert.equal((await snap()).automaticIntervalSeconds,30);
  await who(alice);await db.query('select skills_queue_set_automatic($1,true,$2)',[event,'Staff']);assert.equal((await snap()).automaticIntervalSeconds,30);assert.equal((await db.query('select schedule from cron.job')).rows[0].schedule,'1 second');
  f=(await snap()).fields.find(f=>f.field_name==='Skills 3');await act('Skills 3','available',f.version);
+ const managerTiming=await snap();assert.equal(Date.parse(managerTiming.nextCallAt)-Date.parse(managerTiming.lastCall.created_at),30000);
+ await who(bob,'skills_display');const displayTiming=await snap();assert.equal(displayTiming.automaticIntervalSeconds,30);assert.equal(displayTiming.automaticCalling,true);assert.equal(displayTiming.nextCallAt,managerTiming.nextCallAt);assert.deepEqual(displayTiming.fields,[]);assert.deepEqual(displayTiming.activity,[]);assert.equal(displayTiming.recentCalls,undefined);await who(alice);
  await db.exec("update skills_queue_activity set created_at=clock_timestamp()-interval '10 seconds' where action='sent'");await db.query('select skills_queue_call_ready($1)',[event]);assert.equal((await snap()).fields.find(f=>f.field_name==='Skills 3').status,'available');
  await assert.rejects(act('Skills 3','auto_sent',(await snap()).fields.find(f=>f.field_name==='Skills 3').version),/configured call interval/);
  await db.exec("update skills_queue_activity set created_at=clock_timestamp()-interval '31 seconds' where action='sent'");await db.query('select skills_queue_call_ready($1)',[event]);assert.equal((await snap()).fields.find(f=>f.field_name==='Skills 3').status,'busy');
- await who(bob,'admin');await db.query('select skills_queue_set_interval($1,3)',[event]);assert.equal((await snap()).automaticCalling,true);
+ await who(bob,'admin');await db.query('select skills_queue_set_interval($1,3)',[event]);assert.equal((await snap()).automaticCalling,true);assert.equal((await snap()).nextCallAt,null);
  f=(await snap()).fields.find(f=>f.field_name==='Skills 3');await act('Skills 3','available',f.version);await db.exec("update skills_queue_activity set created_at=clock_timestamp()-interval '4 seconds' where action='sent'");
  await Promise.all([db.query('select skills_queue_call_ready($1)',[event]),db.query('select skills_queue_call_ready($1)',[event])]);assert.equal((await snap()).fields.find(f=>f.field_name==='Skills 3').status,'busy');assert.equal((await db.query("select count(*)::int as n from skills_queue_activity where action='sent' and created_at>clock_timestamp()-interval '2 seconds'")).rows[0].n,1);
  await db.query('select skills_queue_set_automatic($1,false,$2)',[event,'Staff']);assert.equal((await snap()).automaticIntervalSeconds,3);await db.query('select skills_queue_set_automatic($1,true,$2)',[event,'Staff']);assert.equal((await snap()).automaticIntervalSeconds,3);

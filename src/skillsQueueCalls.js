@@ -16,3 +16,12 @@ export function nextSkillsCallSeconds(call, intervalSeconds, now) {
   if (!Number.isFinite(last) || !Number.isFinite(now)) return 0;
   return Math.max(0, Math.ceil((last + intervalSeconds * 1000 - now) / 1000));
 }
+
+export function skillsCallCountdown(nextCallAt, now) {
+  const due = Date.parse(nextCallAt);
+  if (!Number.isFinite(due) || !Number.isFinite(now)) return null;
+  return Math.max(0, Math.ceil((due - now) / 1000));
+}
+export function formatSkillsCallCountdown(seconds) {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
