@@ -10,7 +10,7 @@ It supports **V5RC, VEX U, VEX IQ and VEX AIR**, with independent event workspac
 
 ## Featured event tools
 
-- **[Skills Queue](#skills-queue):** referees mark fields ready, line managers call the next team manually or enable automatic calls every **8 seconds**, and a separate display shows field calls, a chime and the line-closing countdown.
+- **[Skills Queue](#skills-queue):** referees mark fields ready, line managers call the next team manually or enable automatic calls at an event-wide interval (**8 seconds** by default), and a separate display shows field calls, a chime and the line-closing countdown.
 - **[16+ divisions per event](#event-setup-and-divisions):** add and name divisions, customize their fields and switch between division workspaces without creating separate events.
 - **[Event sign-in QR codes](#event-sign-in-qr-code):** event leadership can view, download and print a reusable QR that opens REF-OS directly to their event for easier volunteer onboarding. It works across all divisions; volunteers still use their role code to sign in.
 - **[Staff submission QR codes](#staff-submission-qr-code):** event staff can submit Sportsmanship and Energy nominations or Field Notes to Judges without creating a profile. One reusable QR covers every division and can be viewed or downloaded as a PDF.
@@ -152,7 +152,9 @@ Open **Skills Queue** and choose the tab for your task:
 | **Manage skills line** | Call the next team to the longest-available field, choose another ready field, or turn **Automatic calling** on or off with the toggle. No team number is required. |
 | **Queue display** | Open a public display with the current field call, an optional chime and the skills-line closing countdown. The display can open in its own tab. |
 
-Automatic calling calls one ready field every **8 seconds**, marks it busy, and waits when no fields are ready. Calling runs on the server and continues when the app is minimized or you switch tabs. Referees mark fields available again after each run. The queue is shared across divisions and League sessions and requires REF-OS Cloud.
+Event leadership can set **Seconds between calls** from **3 to 300 seconds** and select **Save interval**. The default is **8 seconds**. The saved interval applies across all divisions and can be changed while calling is running.
+
+Automatic calling calls one ready field at the saved interval, marks it busy, and waits when no fields are ready. Calling runs on the server and continues when the app is minimized or you switch tabs. Referees mark fields available again after each run. The queue is shared across divisions and League sessions and requires REF-OS Cloud.
 
 Field controls keep fields in numerical order. A **Skills Display** login opens only the queue display, making it suitable for a dedicated screen.
 

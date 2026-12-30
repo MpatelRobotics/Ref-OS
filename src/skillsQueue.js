@@ -25,3 +25,8 @@ export async function setSkillsQueueClosing(eventId,closesAt,timeZone) {
  const {error}=await supabase.rpc('skills_queue_set_closing',{p_event:eventId,p_closes_at:closesAt,p_time_zone:timeZone});
  if(error)throw new Error(error.message);
 }
+
+export async function setSkillsQueueInterval(eventId,seconds) {
+ const {error}=await supabase.rpc('skills_queue_set_interval',{p_event:eventId,p_seconds:seconds});
+ if(error)throw new Error(error.message);
+}
