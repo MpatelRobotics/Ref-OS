@@ -12,6 +12,7 @@ It supports **V5RC, VEX U, VEX IQ and VEX AIR**, with independent event workspac
 
 - **[Skills Queue](#skills-queue):** referees mark fields ready, line managers call the next team manually or enable automatic calls every **8 seconds**, and a separate display shows field calls, a chime and the line-closing countdown.
 - **[16+ divisions per event](#event-setup-and-divisions):** add and name divisions, customize their fields and switch between division workspaces without creating separate events.
+- **[Event sign-in QR codes](#event-sign-in-qr-code):** event leadership can view, download and print a reusable QR that opens REF-OS directly to their event for easier volunteer onboarding. It works across all divisions; volunteers still use their role code to sign in.
 - **[Staff submission QR codes](#staff-submission-qr-code):** event staff can submit Sportsmanship and Energy nominations or Field Notes to Judges without creating a profile. One reusable QR covers every division and can be viewed or downloaded as a PDF.
 
 > REF-OS is an independent project. It is not an official product of VEX Robotics, Innovation First International, or the Robotics Education & Competition Foundation.
