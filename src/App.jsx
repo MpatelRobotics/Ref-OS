@@ -108,6 +108,7 @@ import AboutFounder from "./components/AboutFounder.jsx";
 import {buildContactDirectory,saveContactDirectory,withPermanentRefosContact} from "./contactDirectory.js";
 import EventContactDirectory from "./components/EventContactDirectory.jsx";
 import LoginScreen from "./auth/LoginScreen.jsx";
+import QrRobotPhotoCredits from "./components/QrRobotPhotoCredits.jsx";
 import NameScreen from "./auth/NameScreen.jsx";
 import EventAccessManager from "./auth/EventAccessManager.jsx";
 import { latestRoleAccessConfig } from "./auth/accessConfig.js";
@@ -796,6 +797,7 @@ export default function App() {
   // saved refosActiveEventId. Only "Choose or configure an event" and "Lock This Device ->
   // Main Screen" clear the selection ("Lock This Device -> Event Main Page" keeps it). Access is never restored from these values: the server-side
   // event membership check below decides whether this device is still signed in.
+  const [qrEntryEvent]=useState(()=>new URLSearchParams(window.location.search).get("event")||"");
   const [activeEventId, setActiveEventId] = useState(()=>new URLSearchParams(window.location.search).has("refPortal") || new URLSearchParams(window.location.search).get("open") === "universal-feedback" ? "" : readSavedEventId());
   const [eventChoices, setEventChoices] = useState([]);
   const [eventsLoading, setEventsLoading] = useState(true);
@@ -1262,7 +1264,7 @@ export default function App() {
     return <ArchivedEventScreen eventId={activeEventId} choice={activeChoice} event={event} onBack={chooseAnotherEvent} />;
   }
   if (!accessChecked) return <FullPage>Checking event access…</FullPage>;
-  if (!unlocked) return <LoginScreen key={`${activeEventId}:${deviceLock ? "locked" : "open"}`} eventId={activeEventId} eventName={event?.name || activeChoice?.name} branding={activeChoice?.branding} onUnlock={unlock} onChooseEvent={chooseAnotherEvent}
+  if (!unlocked) return <LoginScreen allowQrInspection={qrEntryEvent.toLowerCase()===activeEventId.toLowerCase()} key={`${activeEventId}:${deviceLock ? "locked" : "open"}`} eventId={activeEventId} eventName={event?.name || activeChoice?.name} branding={activeChoice?.branding} onUnlock={unlock} onChooseEvent={chooseAnotherEvent}
     remembered={deviceLock ? { role: deviceLock.role, label: DEVICE_LOCK_ROLE_LABELS[deviceLock.role] } : null}
     onUnlockRemembered={unlockRemembered} notice={lockNotice}
     onEventDeleted={async (deletedId) => {
@@ -7349,6 +7351,7 @@ function RobotDetail({ isAIR=false, elimination = false, eventId, sessionId, onR
         <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{requiredCount ? "Required views are configured by the event Admin. Photo completion does not certify inspection." : "All views are optional for this event."}</p>
         {canTakePhotos && <button type="button" onClick={beginSequence} disabled={busy} className="mt-3 w-full rounded-lg bg-[#D7212B] px-3 py-3 text-base font-bold text-white disabled:bg-slate-400"><Camera size={18} className="inline mr-1.5"/>Take pictures in order</button>}
       </div>
+      <QrRobotPhotoCredits eventId={eventId} team={team.number}/>
       {!elimination && !isAIR && <RobotReferenceOptions onSaved={onReferenceSaved} eventId={eventId} sessionId={sessionId} team={team.number} meName={meName} canEdit={canEditAttendance}/>}
       {league&&<LeagueRobotAttendance key={`${league.session.id}:${team.number}`} eventId={league.eventId} sessionId={league.session.id} sessionName={league.session.name} team={team.number} meName={meName} canEdit={canEditAttendance}/>}
       {canTakePhotos && <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; add(file); }} />}

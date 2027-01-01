@@ -1,6 +1,6 @@
 import React, {useState} from "react";
 
-export default function VolunteerProfileForm({me={},refereeRequired=false,onSave,submitLabel="Save"}) {
+export default function VolunteerProfileForm({me={},refereeRequired=false,onSave,submitLabel="Save",phoneHelp="Visible in the Event Contact Directory."}) {
   const parts=String(me.fullName||"").trim().split(/\s+/).filter(Boolean);
   const [firstName,setFirst]=useState(parts[0]||""),[lastName,setLast]=useState(parts.slice(1).join(" ")||"");
   const [nickname,setNickname]=useState(me.nickname||""),[phone,setPhone]=useState(me.phone||"");
@@ -14,7 +14,7 @@ export default function VolunteerProfileForm({me={},refereeRequired=false,onSave
     <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={useNickname} onChange={e=>setUseNickname(e.target.checked)}/>Include a nickname</label>
     {useNickname&&<label className="block text-sm font-semibold">Nickname<input required value={nickname} onChange={e=>setNickname(e.target.value)} className={inputClass}/></label>}
     <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={usePhone} onChange={e=>setUsePhone(e.target.checked)}/>Add a phone number</label>
-    {usePhone&&<div><label className="block text-sm font-semibold">Phone number<input type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={e=>setPhone(e.target.value)} className={inputClass}/></label><p className="mt-1 text-xs text-slate-500">Visible in the Event Contact Directory.</p></div>}
+    {usePhone&&<div><label className="block text-sm font-semibold">Phone number<input type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={e=>setPhone(e.target.value)} className={inputClass}/></label><p className="mt-1 text-xs text-slate-500">{phoneHelp}</p></div>}
     {refereeRequired&&<fieldset><legend className="mb-1 text-sm font-semibold">Referee assignment (required)</legend>{[["skills","Skills Referee"],["match","Match Referee"],["both","Both"]].map(([value,label])=><label key={value} className="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="referee-assignment" required value={value} checked={assignment===value} onChange={()=>setAssignment(value)}/>{label}</label>)}</fieldset>}
     {error&&<p role="alert" className="text-sm text-red-600">{error}</p>}
     <button disabled={!valid||saving} className="w-full rounded-lg bg-slate-900 py-2.5 font-semibold text-white disabled:bg-slate-300">{saving?"Saving…":submitLabel}</button>

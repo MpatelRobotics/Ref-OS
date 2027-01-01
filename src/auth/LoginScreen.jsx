@@ -283,6 +283,8 @@ function LoginScreenForm({ eventId, eventName, branding = null, onUnlock, onChoo
 
 /* ---------------------- NAME (ref identity) ---------------------- */
 
+const QrRobotInspection=React.lazy(()=>import("../components/QrRobotInspection.jsx"));
+
 function EventAccessChoice(props) {
   const { eventId, eventName, branding, onChooseEvent } = props;
   const [view, setView] = useState('choice');
@@ -290,6 +292,7 @@ function EventAccessChoice(props) {
   useEffect(()=>{let live=true;setScheduleAccess(null);api.getPublicScheduleAccess(eventId).then(enabled=>{if(live){setScheduleAccess(enabled);if(!enabled)setView(current=>current==='schedule'?'choice':current);}}).catch(()=>{if(live)setScheduleAccess(false);});return()=>{live=false;};},[eventId]);
 
   if (view === 'schedule' && scheduleAccess === true) return <PublicEventSchedule eventId={eventId} eventName={eventName} onBack={() => setView('choice')} />;
+  if (view === 'inspection' && props.allowQrInspection) return <React.Suspense fallback={<p>Opening inspection...</p>}><QrRobotInspection eventId={eventId} onBack={()=>setView('choice')}/></React.Suspense>;
   if (view === 'staff') return <LoginScreenForm {...props} />;
   const profile = resolveEventBranding(eventId, eventName ? { name: eventName } : null, branding);
   return (
@@ -298,6 +301,7 @@ function EventAccessChoice(props) {
         <EventLogo src={profile.logo} fallback="/refos-logo.svg" alt="" className="mx-auto h-20 w-20 rounded-lg object-contain" />
         <h1 className="text-2xl font-bold">{profile.name}</h1>
         <button type="button" onClick={() => setView('staff')} className="min-h-[48px] w-full rounded-xl border border-slate-300 px-4 font-semibold dark:border-slate-600">Staff login</button>
+        {props.allowQrInspection && <button type="button" onClick={()=>setView("inspection")} className="min-h-[48px] w-full rounded-xl border border-slate-300 px-4 font-semibold dark:border-slate-600">Inspection</button>}
         {scheduleAccess === true && <><button type="button" onClick={() => setView('schedule')} className="min-h-[48px] w-full rounded-xl bg-indigo-700 px-4 font-semibold text-white">Access schedule</button>
         <p className="text-sm text-slate-600 dark:text-slate-300">Matches, scores and rankings for teams and spectators. No code needed.</p></>}
         <button type="button" onClick={onChooseEvent} className="min-h-[44px] px-3 underline">Choose another event</button>

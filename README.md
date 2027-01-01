@@ -164,6 +164,10 @@ Admins set the closing time in the collapsed **Skills closing notice** section. 
 
 Open **Event Command Center → Volunteer Access → Event sign-in QR / PDF** to view or download a printable QR for volunteer onboarding. Scanning opens REF-OS directly to that event, across all divisions. Volunteers still sign in with their event role code and complete their profile if needed. The event link stays the same; it contains no login code and grants no additional access. Use **Open PDF to print** from the preview to print copies.
 
+### QR-only Inspection
+
+The existing event sign-in QR also offers **Inspection** without a passcode. Inspectors first create a profile with their first and last name (optional nickname and phone), then see **Robots only**. They can find a team, view its robot pictures and take or upload more pictures. Each upload records the inspector's real name and nickname; event leadership can review **QR inspection upload history** on the team's robot page. This does not grant regular event membership, nominations, matches or administrative access. Existing printed event QR codes continue to work.
+
 ## Staff submission QR code
 
 In Cloud mode, open **Event Command Center → Volunteer Access → Staff submission QR / PDF**. The tool loads the current event-wide QR automatically. Use **View QR code PDF** or **Save QR code PDF** to reprint it without replacing it. One QR covers **all divisions** and remains valid until an Admin explicitly requests a replacement or disables it.
