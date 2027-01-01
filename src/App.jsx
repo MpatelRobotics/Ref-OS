@@ -4947,15 +4947,9 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
         {isInspection && photoRequirementsError && <p role="alert" className="mb-3 rounded-lg border border-amber-300 p-3 text-sm">{photoRequirementsError}</p>}
         {isInspection && programLookupError && <p role="alert" className="mb-3 rounded-lg border border-amber-300 p-3 text-sm">{programLookupError}</p>}
         {view==='matches' && robotStartError && <p role="status" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">{robotStartError}</p>}
-        {!openTeam && !openMatch && !openRobot && <section className="refos-page-heading" aria-label="Workspace overview">
-          <div>
-          {view === "awp" && <button onClick={() => { if (commandCenterChildOpen) return returnToCommandCenter(); setView("matches"); setQuery(""); }} className="refos-back-button mb-3" aria-label={commandCenterChildOpen ? "Back to Command Center" : "Back to Matches"}>
-            <ChevronLeft size={18} /> Back
-          </button>}
-          <p className="refos-eyebrow">EVENT WORKSPACE</p><h2>{{teams: "Team overview", matches: "Match center", robots: "Robot inspection", judging: "Nominations", interviews: "Judging", rulebook: "Rule library", awp: "Autonomous history", alliances: isIQ ? "IQ Teamwork Finals" : "Alliances & bracket", rankings: "Rankings"}[view] || "Event workspace"}</h2>
-          <p className="refos-description">{{teams: "Find a team. Review its history. Keep your crew informed.", matches: "Your schedule, field activity, and match details in one place.", robots: "A shared visual reference for every robot.", judging: "Capture the moments that deserve recognition.", rulebook: "Find the right rule when you need it.", awp: "Review autonomous observations across the event.", alliances: isIQ ? "Ranked partnerships, one shared score, and finals results." : "Import official alliances, then follow the bracket to the final.", rankings: "Qualification standings and Skills Challenge scores."}[view]}</p></div>
-          <span className="refos-role">{adminUnlocked ? (isDeveloper ? "Developer" : "Admin") : isInspection ? "Inspection" : isJudge ? "Judge Advisor" : isEmcee ? "Emcee" : role === "division_manager" ? "Division Manager" : "Referee"}</span>
-        </section>}
+        {!openTeam && !openMatch && !openRobot && view === "awp" && <button onClick={() => { if (commandCenterChildOpen) return returnToCommandCenter(); setView("matches"); setQuery(""); }} className="refos-back-button mb-3" aria-label={commandCenterChildOpen ? "Back to Command Center" : "Back to Matches"}>
+          <ChevronLeft size={18} /> Back
+        </button>}
         {!openTeam && !openMatch && !openRobot && view === "teams" && <dl className="refos-stats">
           <div><dt>Event roster</dt><dd>{teams.length}<span> teams</span></dd></div>
           <div><dt>Match schedule</dt><dd>{Object.keys(matches).length}<span> matches</span></dd></div>
