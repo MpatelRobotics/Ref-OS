@@ -6,21 +6,21 @@ import {submitJudgeFieldNote,listJudgeFieldNotes,listOwnJudgeFieldNotes,editJudg
 import {judgeNoteDraftKey,readJudgeNoteDraft,saveJudgeNoteDraft,clearJudgeNoteDraft} from '../judgeFieldNoteDrafts.js';
 const input='mt-1 block w-full min-h-[44px] rounded-lg border border-slate-300 bg-white p-2.5 text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100';
 
-export function JudgeFieldNoteButton({eventId,sessionId,divisionId,meName,meRole='',userId=null,teams=[],matchTeams=null,matchRef='',defaultContext='match',submit=submitJudgeFieldNote}){
+export function JudgeFieldNoteButton({eventId,sessionId,divisionId,meName,meRole='',userId=null,teams=[],matchTeams=null,matchRef='',defaultContext='match',defaultTeam='',submit=submitJudgeFieldNote}){
  const [open,setOpen]=useState(false),[notice,setNotice]=useState('');const trigger=useRef();
  return <div className="min-w-0">
   <button ref={trigger} type="button" onClick={()=>{setNotice('');setOpen(true);}} className="w-full min-h-[72px] text-left rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2.5 dark:border-indigo-800 dark:bg-indigo-950/30"><span className="flex items-center gap-1.5 text-xs font-bold text-indigo-800 dark:text-indigo-200"><MessageSquare size={15}/>Field note to judges</span><span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">Send a positive or negative observation</span></button>
   {notice&&<p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{notice}</p>}
-  {open&&createPortal(<JudgeFieldNoteForm {...{eventId,sessionId,divisionId,meName,meRole,userId,teams,matchTeams,matchRef,defaultContext,submit}} onClose={()=>{setOpen(false);trigger.current?.focus();}} onSaved={()=>{setOpen(false);setNotice('Field note sent to judges.');trigger.current?.focus();}}/>,document.body)}
+  {open&&createPortal(<JudgeFieldNoteForm {...{eventId,sessionId,divisionId,meName,meRole,userId,teams,matchTeams,matchRef,defaultContext,defaultTeam,submit}} onClose={()=>{setOpen(false);trigger.current?.focus();}} onSaved={()=>{setOpen(false);setNotice('Field note sent to judges.');trigger.current?.focus();}}/>,document.body)}
  </div>;
 }
-function JudgeFieldNoteForm({eventId,sessionId,divisionId,meName,meRole,userId,teams,matchTeams,matchRef,defaultContext,submit,onClose,onSaved,editing=null,edit=editJudgeFieldNote}){
- const draftKey=judgeNoteDraftKey({userId,eventId,sessionId,divisionId,matchRef,contextType:defaultContext,editId:editing?.id});
+function JudgeFieldNoteForm({eventId,sessionId,divisionId,meName,meRole,userId,teams,matchTeams,matchRef,defaultContext,defaultTeam='',submit,onClose,onSaved,editing=null,edit=editJudgeFieldNote}){
+ const draftKey=judgeNoteDraftKey({userId,eventId,sessionId,divisionId,matchRef,contextType:defaultContext,editId:editing?.id})+(defaultTeam?`::team:${defaultTeam}`:'');
  const [initial]=useState(()=>readJudgeNoteDraft(draftKey));
  const [id]=useState(()=>initial?.id||editing?.id||uuid()),[editId]=useState(()=>initial?.editId||uuid()),[expectedRevision]=useState(()=>initial?.expectedRevision??editing?.revision??1);
- const [contextType,setContextType]=useState(initial?.contextType||editing?.context_type||defaultContext),[team,setTeam]=useState(initial?.team||editing?.team||''),[submitter,setSubmitter]=useState(initial?.submitter||editing?.submitted_by||meName||''),[match,setMatch]=useState(initial?.match??editing?.match_ref??matchRef),[sentiment,setSentiment]=useState(initial?.sentiment||editing?.sentiment||''),[note,setNote]=useState(initial?.note??editing?.note??''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [contextType,setContextType]=useState(initial?.contextType||editing?.context_type||defaultContext),[team,setTeam]=useState(initial?.team||editing?.team||defaultTeam),[submitter,setSubmitter]=useState(initial?.submitter||editing?.submitted_by||meName||''),[match,setMatch]=useState(initial?.match??editing?.match_ref??matchRef),[sentiment,setSentiment]=useState(initial?.sentiment||editing?.sentiment||''),[note,setNote]=useState(initial?.note??editing?.note??''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [draftStatus,setDraftStatus]=useState(initial?'Saved draft restored.':''),completed=useRef(false);
- const [details,setDetails]=useState(()=>({...{teamName:'',organizationName:'',volunteerPosition:meRole||'',signerName:'',signerRole:'',signedDate:'',signedTime:''},...(editing?.form_details||{}),...(initial?.details||{})}));
+ const [details,setDetails]=useState(()=>({...{teamName:teams.find(t=>t.number===defaultTeam)?.name||'',organizationName:teams.find(t=>t.number===defaultTeam)?.organization||'',volunteerPosition:meRole||'',signerName:'',signerRole:'',signedDate:'',signedTime:''},...(editing?.form_details||{}),...(initial?.details||{})}));
  const draft=()=>({id,editId,expectedRevision,contextType,team,submitter,match,sentiment,note,details});
  const storeDraft=()=>{try{saveJudgeNoteDraft(draftKey,draft());setDraftStatus('Draft saved on this device.');return true;}catch{setDraftStatus('Draft could not be saved on this device. Keep the form open.');return false;}};
  useEffect(()=>{if(!completed.current&&(team||note||sentiment))storeDraft();},[id,editId,contextType,team,submitter,match,sentiment,note,details,draftKey]);

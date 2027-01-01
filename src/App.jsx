@@ -4783,11 +4783,12 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
           { k: "matches", label: "Matches", Icon: ListOrdered },
           { k: "teams", label: "Teams", Icon: Users },
           ...((isIQ || rules.length > 0) ? [{ k: "rulebook", label: "Rules", Icon: BookOpen }] : []),
-          { k: "robots", label: isAIR ? "Drones" : "Robots", Icon: Camera }
+          { k: "robots", label: isAIR ? "Drones" : "Robots", Icon: Camera },
+          { k: "judging", label: "Nominations", Icon: Trophy }
         ];
         primary = visibleViewItems(primary);
         return (
-          <nav className="refos-mobile-bottom sm:hidden" aria-label="Mobile navigation">
+          <nav className="refos-mobile-bottom sm:hidden" aria-label="Mobile navigation" style={{gridTemplateColumns:`repeat(${primary.length}, minmax(0, 1fr)) 40px`}}>
             {primary.map(({ k, label, Icon }) => (
               <button key={k} aria-current={view === k ? "page" : undefined} onClick={() => { setView(k); setQuery(""); window.scrollTo({top:0,left:0,behavior:"instant"}); }}>
                 <Icon size={19}/><span>{label}</span>
@@ -4955,11 +4956,10 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
           <div><dt>Match schedule</dt><dd>{Object.keys(matches).length}<span> matches</span></dd></div>
           {!isJudge && !isEmcee && <div><dt>Shared log</dt><dd>{viols.length}<span> entries</span></dd></div>}
         </dl>}
-        {isDeveloper&&view==='robots'&&!openTeam&&!openMatch&&!openRobot&&<EventOperations key={`${divisionId}:${leagueSessionId||''}:${view}`} eventId={eventId} sessionId={leagueSessionId} division={divisionId} divisions={divisionCatalog} area="robots" onRows={setOperationRows} teams={teams} canManage={adminUnlocked&&!highlanderDemoLocked} canInspect={!isJudge&&!isEmcee&&!highlanderDemoLocked} canJudge={isJudge&&!highlanderDemoLocked}/> }
         {isDeveloper && view === 'matches' && <TmFieldActivity value={eventSettings?.tm_field_activity?.value} />}
 
         {openTeam ? (
-          <TeamDetail statsEventCode={eventSettings?.vex_event?.value?.code||''} statsEventId={eventId} currentStanding={eventSettings?.qualification_records?.value?.records?.[openTeam]} team={teams.find((t) => t.number === openTeam)} viols={viols.filter((v) => v.team === openTeam)} record={isIQ ? undefined : teamRecords[openTeam]}
+          <TeamDetail judgeNoteSubmit={!highlanderDemoLocked?<JudgeFieldNoteButton key={openTeam} eventId={eventId} sessionId={leagueSessionId} divisionId={divisionId} meName={meName} meRole={myRole} userId={currentUserId} teams={teams} defaultTeam={openTeam} defaultContext="non_match"/>:null} statsEventCode={eventSettings?.vex_event?.value?.code||''} statsEventId={eventId} currentStanding={eventSettings?.qualification_records?.value?.records?.[openTeam]} team={teams.find((t) => t.number === openTeam)} viols={viols.filter((v) => v.team === openTeam)} record={isIQ ? undefined : teamRecords[openTeam]}
             onLog={highlanderDemoLocked ? undefined : () => {setLogFor(openTeam); const m=matches[openMatch];setLogMatch(m?{phase:m.phase,num:m.num}:null);}} onDeleteViolation={deleteViolation} onEditViolation={setEditing} canManageViolation={(v) => !highlanderDemoLocked && (adminUnlocked || !!currentUserId && v.byUserId === currentUserId)} onDeleteTeam={deleteTeam} canDeleteTeam={adminUnlocked && !highlanderDemoLocked} watch={teamWatch[openTeam] || []} meName={meName} onAddWatch={addWatchNote} onRemoveWatch={removeWatchNote} onOpenPhoto={setLightbox} emcee={isEmcee} />
         ) : openMatch ? (
           <MatchDetail statsEventCode={eventSettings?.vex_event?.value?.code||''} statsEventId={eventId} eventStandings={eventSettings?.qualification_records?.value?.records || {}} eventRecords={teamRecords} isAIR={isAIR} onViewTeamHistory={viewMatchTeamHistory} judgeNoteContext={!highlanderDemoLocked?{eventId,sessionId:leagueSessionId,divisionId,meName,meRole:myRole,userId:currentUserId,teams}:null} configurationWarnings={configurationWarnings} zipTiePhotos={zipTiePhotos} isIQ={isIQ} tmTimes={eventSettings?.tm_match_times?.value?.rows||[]} eventTimezone={eventSettings?.event_timezone?.value?.zone||'UTC'} tmActivity={eventSettings?.tm_field_activity?.value} match={matches[openMatch]} matches={matches} teamName={teamNameMap} teamRank={teamRankMap} teamWatch={teamWatch} viols={viols} onNav={setOpenMatch} fieldNames={fieldNames}
@@ -5480,7 +5480,7 @@ const row = await targetApi.upsertEventSetting(eventId, 'tm_field_activity', com
 }
 
 /* ============================ TEAM DETAIL ============================ */
-function TeamDetail({ statsEventCode, statsEventId, currentStanding, team, viols, record, onLog, onDeleteViolation, onEditViolation, canManageViolation, onDeleteTeam, canDeleteTeam, watch = [], meName, onAddWatch, onRemoveWatch, onOpenPhoto, emcee }) {
+function TeamDetail({ judgeNoteSubmit, statsEventCode, statsEventId, currentStanding, team, viols, record, onLog, onDeleteViolation, onEditViolation, canManageViolation, onDeleteTeam, canDeleteTeam, watch = [], meName, onAddWatch, onRemoveWatch, onOpenPhoto, emcee }) {
   const [wnote, setWnote] = useState("");
   const league = useContext(LeagueUiContext);
   const addWatch = () => { const n = wnote.trim(); if (!n) return; onAddWatch(team.number, n); setWnote(""); };
@@ -5500,6 +5500,7 @@ function TeamDetail({ statsEventCode, statsEventId, currentStanding, team, viols
   }, [viols]);
   return (
     <>
+      {judgeNoteSubmit&&<div className="mb-4">{judgeNoteSubmit}</div>}
       <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 mb-4">
         <div className="flex items-start justify-between">
           <div>
@@ -7418,7 +7419,7 @@ function JudgingView({ judgeNoteSubmit, judgeNotes, noms, viols, teamName, final
   const cur = AWARDS.find((a) => a.key === award);
 
   return (
-    <>
+    <section aria-label="Nominations" className="min-w-0 max-w-full break-words">
       {league && <p className="mb-4 text-sm text-slate-600 dark:text-slate-300">Nominations carry over from earlier league sessions. Showing nominations through {league.session.name}.</p>}
       {judgeNoteSubmit&&<div className="mb-4">{judgeNoteSubmit}</div>}
       {judgeNotes}
@@ -7427,15 +7428,15 @@ function JudgingView({ judgeNoteSubmit, judgeNotes, noms, viols, teamName, final
           <button onClick={onExport} className="inline-flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg px-3 py-1.5"><Download size={15} /> Export nominations</button>
         </div>
       )}
-      <div className="flex gap-1.5 mb-4">
+      <div className="grid grid-cols-2 gap-2 mb-4" role="group" aria-label="Award">
         {AWARDS.map((a) => (
           <button key={a.key} onClick={() => { setAward(a.key); setOpenTeam(null); }}
-            className={`flex-1 px-3 py-2 rounded-lg text-sm font-semibold border ${award === a.key ? "bg-[#0D0F32] text-white border-[#0D0F32]" : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"}`}>{a.full}</button>
+            className={`min-w-0 min-h-11 px-2 py-2 rounded-lg text-xs sm:text-sm font-semibold border ${award === a.key ? "bg-[#0D0F32] text-white border-[#0D0F32]" : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"}`}>{a.full}</button>
         ))}
       </div>
 
-      <button onClick={() => onNominate(award)} className="w-full mb-4 bg-[#D7212B] text-white py-3 rounded-xl font-semibold flex items-center justify-center gap-2 hover:bg-[#B42024]">
-        <Trophy size={18} /> Nominate a team for {cur.label}
+      <button onClick={() => onNominate(award)} className="w-full min-w-0 mb-4 bg-[#D7212B] text-white px-3 py-3 rounded-xl font-semibold flex items-center justify-center gap-2 hover:bg-[#B42024]">
+        <Trophy size={18} className="shrink-0" /> <span>Nominate a team for {cur.label}</span>
       </button>
 
       {ranked.length === 0 ? (
@@ -7449,13 +7450,13 @@ function JudgingView({ judgeNoteSubmit, judgeNotes, noms, viols, teamName, final
             const isFinalist = finalists && finalists.has(`${award}::${row.team}`);
             return (
               <li key={row.team} className={`bg-white dark:bg-slate-800 rounded-xl border overflow-hidden ${(!emcee && isFinalist) ? "border-[#EBA622] ring-1 ring-[#EBA622]" : "border-slate-200 dark:border-slate-700"}`}>
-                <div className="w-full px-4 py-3 flex items-center gap-3">
-                  <button onClick={() => setOpenTeam(expanded ? null : row.team)} className="flex items-center gap-3 text-left flex-1 min-w-0">
+                <div className="w-full px-3 sm:px-4 py-3 flex items-center gap-2 sm:gap-3">
+                  <button onClick={() => setOpenTeam(expanded ? null : row.team)} className="flex items-center gap-2 sm:gap-3 text-left flex-1 min-w-0">
                     <span className={`w-7 h-7 rounded-full grid place-items-center text-sm font-bold shrink-0 ${i === 0 ? "bg-[#EBA622] text-white" : "bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400"}`}>{i + 1}</span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{row.team}</span>
-                        {teamName[row.team] && <span className="text-sm text-slate-500 dark:text-slate-400 truncate">{teamName[row.team]}</span>}
+                        {teamName[row.team] && <span className="text-sm text-slate-500 dark:text-slate-400 break-words min-w-0">{teamName[row.team]}</span>}
                         {!emcee && isFinalist && <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#8a6100] bg-[#EBA622]/20 border border-[#EBA622] rounded-md px-1.5 py-0.5"><Star size={10} className="fill-[#EBA622] text-[#EBA622]" /> FINALIST</span>}
                       </div>
                       {!emcee && gCodes.length > 0 && (
@@ -7502,7 +7503,7 @@ function JudgingView({ judgeNoteSubmit, judgeNotes, noms, viols, teamName, final
           })}
         </ul>
       )}
-    </>
+    </section>
   );
 }
 
