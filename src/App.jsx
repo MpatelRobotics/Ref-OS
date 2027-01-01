@@ -109,6 +109,7 @@ import {buildContactDirectory,saveContactDirectory,withPermanentRefosContact} fr
 import EventContactDirectory from "./components/EventContactDirectory.jsx";
 import LoginScreen from "./auth/LoginScreen.jsx";
 import QrRobotPhotoCredits from "./components/QrRobotPhotoCredits.jsx";
+const SimplifiedRobots=React.lazy(()=>import("./components/QrRobotInspection.jsx"));
 import NameScreen from "./auth/NameScreen.jsx";
 import EventAccessManager from "./auth/EventAccessManager.jsx";
 import { latestRoleAccessConfig } from "./auth/accessConfig.js";
@@ -4985,16 +4986,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
             <IQMatches program={competitionProgram} key={`iq-matches-${eventId}-${leagueSessionId || ""}`} target={`${event?.name || "Event"}${league ? " · " + league.sessionName(leagueSessionId) : ""}`} finals={iqPhase === "final"} tiebreaks={iqTiebreaks} onSaveTiebreak={saveIqTiebreak} matches={matches} teams={teams} query={query} setQuery={setQuery} onOpen={openMatchFromList} canEdit={adminUnlocked} onImport={importIQRows} onCreateFinals={importIQRows} renderMatches={rows=><MatchList isAIR={isAIR} zipTiePhotos={zipTiePhotos} isIQ fixedTab={iqPhase} remembered={matchListState} matches={Object.fromEntries(rows.map(row=>[row.id,row]))} teamName={teamNameMap} teamRank={teamRankMap} viols={viols.filter(v => !league || (v.sessionId || league.legacySessionId) === leagueSessionId)} fieldLog={fieldLog} query={query} setQuery={setQuery} onOpen={openMatchFromList} canAdd={false} emcee={isEmcee} fieldNames={fieldNames} />} parseCSV={parseCSV} />
           </> : <MatchList isAIR={isAIR} zipTiePhotos={zipTiePhotos} remembered={matchListState} tmTimes={eventSettings?.tm_match_times?.value?.rows||[]} eventTimezone={eventSettings?.event_timezone?.value?.zone||'UTC'} tmActivity={eventSettings?.tm_field_activity?.value} matches={matches} teamName={teamNameMap} teamRank={teamRankMap} viols={viols.filter(v => !league || (v.sessionId || league.legacySessionId) === leagueSessionId)} fieldLog={fieldLog} query={query} setQuery={setQuery} onOpen={openMatchFromList} canAdd={adminUnlocked && !highlanderDemoLocked} onAddMatch={() => requireAdmin(() => setAddMatchOpen(true))} emcee={isEmcee} fieldNames={fieldNames} />
         ) : view === "robots" ? (
-          <>
-            <a href={`https://www.ref-os.fyi/?event=${eventId}&qrInspection=1`} target="_blank" rel="noopener noreferrer" className="mb-4 inline-flex min-h-11 items-center rounded-lg border px-4 font-semibold">Simplified Inspection</a>
-            <div className="mb-4 flex gap-2" role="tablist" aria-label="Robot inspection stages">
-              {[["regular","Robots"],["elimination","Elimination Inspection"]].map(([key,label])=><button key={key} role="tab" aria-selected={robotStage===key} onClick={()=>{setRobotStage(key);setQuery("");}} className={`min-h-11 rounded-lg border px-4 font-semibold ${robotStage===key?"bg-slate-900 text-white":"bg-white dark:bg-slate-800"}`}>{label}</button>)}
-            </div>
-            {robotStage==="elimination" && <p className="mb-4 text-sm">Take a fresh set of robot pictures for teams in the saved alliance selection. Original inspection pictures are kept separately.</p>}
-            {isDeveloper && <RobotCheckIn teams={scheduleTeams.scheduled} checkIn={eventSettings?.tm_check_in?.value} onOpen={openRobotFromList} />}
-            {robotStage==="elimination" && !eliminationTeams(teams,alliances).length ? <Empty title="Awaiting alliance selection" sub="Confirmed alliance teams will appear after the official alliances are saved or synced."/> : <RobotList isAIR={isAIR} followups={isDeveloper ? operationRows.filter(r=>r.kind==='inspection-followup'&&r.payload.status==='open'&&(r.session_id||null)===(leagueSessionId||null)&&(r.division_id===0||r.division_id===divisionId)) : []} requiredRobotPhotos={requiredRobotPhotos} isIQ={isIQ&&!isAIR} teams={(robotStage==="elimination"?eliminationTeams(teams,alliances):scheduleTeams.scheduled).map(team=>inspectionTeam(team,robotStage,divisionId))} query={query} setQuery={setQuery} onOpen={openRobotFromList} />}
-            {robotStage==="regular" && <UnscheduledTeams teams={scheduleTeams.unscheduled} query={query} onOpen={openRobotFromList} robots />}
-          </>
+          <React.Suspense fallback={<p>Opening Robots...</p>}><SimplifiedRobots key={`${eventId}:${leagueSessionId||''}:${divisionId}`} embedded eventId={eventId} initialDivision={divisionId} workingSessionId={leagueSessionId||null} signedInProfile={{fullName:meFullName||meName,nickname:meName||meFullName,phone:mePhone||''}} allowUpload={!isJudge&&!isEmcee&&!highlanderDemoLocked}/></React.Suspense>
         ) : view === "judging" ? (
           <>
           {!isAIR && <ExcellenceEligibility teams={teams} skills={eventSettings?.skills_rankings?.value?.rows||[]}/>}

@@ -19,13 +19,15 @@ Deno.serve(async req=>{
   const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data:event,error:eventError}=await db.from('events').select('id,name,format:event_format').eq('id',eventId).is('archived_at',null).maybeSingle();
   if(eventError)throw eventError;if(!event)return reply({error:'This event is unavailable.'},404);
+  let membership:any=null;
+  if(body.embedded){const result=await db.from('event_members').select('role').eq('event_id',eventId).eq('user_id',user).maybeSingle();if(result.error)throw result.error;membership=result.data;if(!membership)return reply({error:'Sign in to this event before opening Robots.'},403);}
   if(body.action==='close'){
    const {error}=await db.from('qr_inspection_profiles').update({closed_at:new Date().toISOString()}).eq('event_id',eventId).eq('user_id',user);if(error)throw error;
    return reply({ok:true});
   }
   if(body.action==='register'){
    const fullName=String(body.profile?.fullName||'').trim(),nickname=String(body.profile?.nickname||fullName).trim(),phone=String(body.profile?.phone||'').trim();
-   if(!/^\S+\s+\S/.test(fullName)||fullName.length>120||!nickname||nickname.length>120||phone.length>40)return reply({error:'Enter your first and last name and a valid optional nickname or phone number.'},400);
+   if((body.embedded?!fullName:!/^\S+\s+\S/.test(fullName))||fullName.length>120||!nickname||nickname.length>120||phone.length>40)return reply({error:'Enter your first and last name and a valid optional nickname or phone number.'},400);
    const {error}=await db.from('qr_inspection_profiles').upsert({event_id:eventId,user_id:user,full_name:fullName,nickname,phone,closed_at:null,updated_at:new Date().toISOString()},{onConflict:'event_id,user_id'});if(error)throw error;
   }
   const {data:profile,error:profileError}=await db.from('qr_inspection_profiles').select('id,full_name,nickname,phone').eq('event_id',eventId).eq('user_id',user).is('closed_at',null).maybeSingle();if(profileError)throw profileError;
@@ -33,6 +35,13 @@ Deno.serve(async req=>{
   let sessionId:string|null=null;
   if(event.format==='league'){
    const {data:session,error}=await db.from('league_sessions').select('id').eq('event_id',eventId).eq('status','active').maybeSingle();if(error)throw error;sessionId=session?.id||null;
+  }
+  let canUpload=!body.embedded||['ref','admin','inspection','division_manager'].includes(membership.role);
+  if(body.embedded&&event.format==='league'&&Object.prototype.hasOwnProperty.call(body,'sessionId')){
+   const requested=String(body.sessionId||'');
+   if(!uuid.test(requested))return reply({error:'Choose a league session.'},400);
+   const {data:working,error}=await db.from('league_sessions').select('id,status').eq('event_id',eventId).eq('id',requested).maybeSingle();if(error)throw error;if(!working)return reply({error:'League session unavailable.'},400);
+   sessionId=working.id;canUpload=canUpload&&working.status==='active';
   }
   let eliminationQuery=db.from('matches').select('red,blue,division_id').eq('event_id',eventId).in('phase',['r16','qf','sf','final']);
   eliminationQuery=sessionId?eliminationQuery.eq('session_id',sessionId):eliminationQuery.is('session_id',null);
@@ -46,8 +55,12 @@ Deno.serve(async req=>{
   const config=Object.fromEntries((settings||[]).map(s=>[s.key,s.value]));
   if(['load','register'].includes(body.action)){
    const {data:teams,error}=await db.from('teams').select('number,name,organization,photo_paths').eq('event_id',eventId).order('number');if(error)throw error;
-   const roster=(teams||[]).filter(t=>stage!=='elimination'||selectedTeams.has(t.number)).map(t=>{const prefix=`${eventId}/team/${t.number}/${sessionId?`s-${sessionId}/`:''}${anglePrefix}`;const photoCount=(t.photo_paths||[]).filter((p:string)=>p.startsWith(prefix)&&/^(front|back|side|top|tag|lexan|other)-[^/]+\.(webp|jpg|jpeg)$/i.test(p.slice(prefix.length))).length;return {number:t.number,name:t.name,organization:t.organization,photoCount};});
-   return reply({event,profile:{fullName:profile.full_name,nickname:profile.nickname,phone:profile.phone},teams:roster,sessionId,stage,divisionId,eliminationDivisions,hasEliminations:eliminationDivisions.length>0,required:config.robot_photo_requirements?.required,program:config.competition_program?.program});
+   const roster=(teams||[]).filter(t=>stage!=='elimination'||selectedTeams.has(t.number)).map(t=>{const prefix=`${eventId}/team/${t.number}/${sessionId?`s-${sessionId}/`:''}${anglePrefix}`;const paths=(t.photo_paths||[]).filter((p:string)=>p.startsWith(prefix)&&/^(front|back|side|top|tag|lexan|other)-[^/]+\.(webp|jpg|jpeg)$/i.test(p.slice(prefix.length)));const frontPath=[...paths].reverse().find((p:string)=>p.slice(prefix.length).startsWith('front-'));return {number:t.number,name:t.name,organization:t.organization,photoCount:paths.length,frontPath};});
+   const frontPaths=[...new Set(roster.map(t=>t.frontPath).filter(Boolean))] as string[];
+   const signed=frontPaths.length?await db.storage.from('robot-photos').createSignedUrls(frontPaths,3600):{data:[],error:null};
+   const frontUrls=new Map((signed.data||[]).filter(p=>p.signedUrl).map(p=>[p.path,p.signedUrl]));
+   const previews=roster.map(({frontPath,...team})=>({...team,frontPhotoUrl:frontUrls.get(frontPath)||null}));
+   return reply({event,profile:{fullName:profile.full_name,nickname:profile.nickname,phone:profile.phone},teams:previews,canUpload,sessionId,stage,divisionId,eliminationDivisions,hasEliminations:eliminationDivisions.length>0,required:config.robot_photo_requirements?.required,program:config.competition_program?.program});
   }
   const number=String(body.team||'').trim().toUpperCase();
   const {data:team,error:teamError}=await db.from('teams').select('number,name,photo_paths').eq('event_id',eventId).eq('number',number).maybeSingle();if(teamError)throw teamError;if(!team)return reply({error:'Choose a team in this event.'},400);
@@ -59,6 +72,7 @@ Deno.serve(async req=>{
    return reply({photos:(urls||[]).filter(p=>p.signedUrl).map(p=>({path:p.path,url:p.signedUrl,angle:p.path!.slice(prefix.length).split('-')[0]}))});
   }
   if(body.action!=='upload')return reply({error:'Unknown inspection action.'},400);
+  if(!canUpload)return reply({error:'This event role or league session is read-only for robot pictures.'},403);
   if(event.format==='league'&&!sessionId)return reply({error:'Event leadership must start a league session before pictures can be added.'},400);
   if(body.sessionId!==sessionId)return reply({error:'The active league session changed. Refresh before uploading.'},409);
   const angle=String(body.angle||'');if(!angles.includes(angle))return reply({error:'Choose a robot view.'},400);
