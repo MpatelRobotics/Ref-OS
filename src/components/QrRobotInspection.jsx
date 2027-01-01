@@ -9,8 +9,12 @@ export default function QrRobotInspection({eventId,onBack,service=qrInspectionRe
  const [board,setBoard]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[team,setTeam]=useState(null),[photos,setPhotos]=useState([]),[search,setSearch]=useState(''),[editing,setEditing]=useState(false),[notice,setNotice]=useState(''),[lightbox,setLightbox]=useState('');
  const [listTab,setListTab]=useState('pending');
  const [theme,setTheme]=useState(()=>{try{return localStorage.getItem('refosInspectionAppearance')==='dark'?'dark':'light';}catch{return 'light';}});
- useEffect(()=>{const root=document.documentElement,wasDark=root.classList.contains('dark'),scheme=root.style.colorScheme;return()=>{root.classList.toggle('dark',wasDark);root.style.colorScheme=scheme;};},[]);
- useEffect(()=>{document.documentElement.classList.toggle('dark',theme==='dark');document.documentElement.style.colorScheme=theme;try{localStorage.setItem('refosInspectionAppearance',theme);}catch{}},[theme]);
+ const appearanceMeta=useRef(null),barMeta=useRef(null);
+ useEffect(()=>{const root=document.documentElement,wasDark=root.classList.contains('dark'),scheme=root.style.colorScheme,background=document.body.style.backgroundColor,color=document.body.style.color;
+  const existing=document.head.querySelector('meta[name="color-scheme"]'),meta=existing||document.createElement('meta'),oldContent=existing?.content;meta.name='color-scheme';if(!existing)document.head.prepend(meta);appearanceMeta.current=meta;
+  const bar=document.head.querySelector('meta[name="theme-color"]'),oldBar=bar?.content;barMeta.current=bar;
+  return()=>{root.classList.toggle('dark',wasDark);root.style.colorScheme=scheme;document.body.style.backgroundColor=background;document.body.style.color=color;if(existing)meta.content=oldContent;else meta.remove();if(bar)bar.content=oldBar;};},[]);
+ useEffect(()=>{document.documentElement.classList.toggle('dark',theme==='dark');document.documentElement.style.colorScheme=theme==='light'?'only light':'dark';if(appearanceMeta.current)appearanceMeta.current.content=theme==='light'?'only light':'dark';if(barMeta.current)barMeta.current.content=theme==='light'?'#ffffff':'#0f172a';document.body.style.backgroundColor=theme==='light'?'#ffffff':'#0f172a';document.body.style.color=theme==='light'?'#0f172a':'#ffffff';try{localStorage.setItem('refosInspectionAppearance',theme);}catch{}},[theme]);
  const input=useRef(null),target=useRef(null),generation=useRef(0);
  const load=async()=>{setError('');try{setBoard(await service(eventId,'load'));}catch(e){setError(e.message);}};
  useEffect(()=>{let live=true;service(eventId,'load').then(value=>{if(live)setBoard(value);}).catch(e=>{if(live)setError(e.message);});return()=>{live=false;};},[eventId,service]);
@@ -23,7 +27,7 @@ export default function QrRobotInspection({eventId,onBack,service=qrInspectionRe
  const pending=(board?.teams||[]).filter(t=>!Number(t.photoCount));
  const visibleTeams=listTab==='completed'?completed:pending;
  const slots=robotPhotoSlots(board?.required,board?.program==='iq').filter(s=>!['ziptie','configuration'].includes(s.key));
- return <main data-appearance={theme} className="refos-qr-inspection min-h-screen bg-slate-100 p-4 text-slate-900 dark:bg-slate-900 dark:text-white"><section className="mx-auto max-w-5xl space-y-4">
+ return <main data-appearance={theme} style={{colorScheme:theme==='light'?'only light':'dark',backgroundColor:theme==='light'?'#ffffff':'#0f172a',color:theme==='light'?'#0f172a':'#ffffff'}} className="refos-qr-inspection min-h-screen bg-slate-100 p-4 text-slate-900 dark:bg-slate-900 dark:text-white"><section className="mx-auto max-w-5xl space-y-4">
   <header className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm font-bold">REF-OS | Inspection</p><h1 className="text-2xl font-bold">{board?.event?.name||'Robot pictures'}</h1></div><div className="flex flex-wrap gap-2"><div role="group" aria-label="Appearance" className="flex gap-1 rounded-xl border p-1">{[['light','Light'],['dark','Dark']].map(([value,label])=><button key={value} type="button" aria-pressed={theme===value} onClick={()=>setTheme(value)} className={`min-h-11 rounded-lg px-3 font-semibold ${theme===value?'bg-indigo-700 text-white':''}`}>{label}</button>)}</div><button className={button} disabled={busy} onClick={board?.profile?close:onBack}>{board?.profile?'Sign out of inspection':'Back to event sign-in'}</button></div></header>
   {error&&<p role="alert" className="rounded-xl border border-red-300 bg-white p-3 text-red-700">{error} {!board&&<button onClick={load} className="ml-2 underline">Retry</button>}</p>}
   {!board&&!error&&<p role="status">Opening inspection...</p>}

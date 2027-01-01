@@ -577,8 +577,8 @@ body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; }
 
 /* QR-only inspection: an explicit Light selection wins over inherited app dark styles. */
 main.refos-qr-inspection[data-appearance="light"] {
-  color-scheme: light;
-  background-color: #f1f5f9;
+  color-scheme: only light;
+  background-color: #ffffff;
   color: #0f172a;
 }
 main.refos-qr-inspection[data-appearance="light"] :is(section, button, input, select, textarea, details) {
