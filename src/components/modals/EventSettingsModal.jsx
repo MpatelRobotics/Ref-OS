@@ -171,8 +171,9 @@ export default function EventSettingsModal({ isDeveloper = false, signatureEvent
     const nameChanged = cleanName !== initial.name;
     const cleanSetup={...setup,quals:Number(setup.quals)||0,practice:Number(setup.practice)||0,bracket:['iq','air'].includes(setup.competitionProgram)?0:Number(setup.bracket),finalsBestOf:['iq','air'].includes(setup.competitionProgram)?1:Number(setup.finalsBestOf)};
     const setupChanged=Object.keys(initialSetup).some(key=>cleanSetup[key]!==initialSetup[key]);
+    const photoDisplayChanged=Object.keys(photoDisplay).some(key=>photoDisplay[key]!==initialPhotoDisplay[key]);
     const photoRequirementsChanged = JSON.stringify(photoRequirements) !== JSON.stringify(initialPhotoRequirements);
-    if (scheduleDraft===scheduleAccess && !(isDeveloper && signatureDraft!==signatureEvent) && !divisionsChanged && !locationChanged && !setupChanged && timezone===eventTimezone && count === initialCount && !nameChanged && !fieldsChanged && !photoRequirementsChanged && !Object.values(identityChanged).some(Boolean)) { onClose(); return; }
+    if (scheduleDraft===scheduleAccess && !(isDeveloper && signatureDraft!==signatureEvent) && !divisionsChanged && !locationChanged && !setupChanged && timezone===eventTimezone && count === initialCount && !nameChanged && !fieldsChanged && !photoRequirementsChanged && !photoDisplayChanged && !Object.values(identityChanged).some(Boolean)) { onClose(); return; }
     setSaving(true);
     try {
       await onSave({
@@ -193,7 +194,7 @@ export default function EventSettingsModal({ isDeveloper = false, signatureEvent
         fieldCount: count !== initialCount ? count : null,
         fieldNames: fieldsChanged ? cleanedFields : null,
         requiredRobotPhotos: photoRequirementsChanged ? photoRequirements : null,
-        robotPhotoDisplay:Object.keys(photoDisplay).some(key=>photoDisplay[key]!==initialPhotoDisplay[key])?photoDisplay:null,
+        robotPhotoDisplay:photoDisplayChanged?photoDisplay:null,
       });
     } catch (error) {
       setSaveError(error?.message || "Could not save event settings.");
