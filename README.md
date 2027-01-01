@@ -166,7 +166,7 @@ Open **Event Command Center → Volunteer Access → Event sign-in QR / PDF** to
 
 ### QR-only Inspection
 
-The existing event sign-in QR also offers **Inspection** without a passcode. Inspectors first create a profile with their first and last name (optional nickname and phone), then see **Robots only**. They can find a team, view its robot pictures and take or upload more pictures. Each upload records the inspector's real name and nickname; event leadership can review **QR inspection upload history** on the team's robot page. This does not grant regular event membership, nominations, matches or administrative access. The QR-only page has a Light/Dark mode option and moves teams with any saved robot picture to **Completed**, where more pictures can still be added. Passcode-based inspection keeps its normal view. Existing printed event QR codes continue to work.
+The existing event sign-in QR also offers **Inspection** without a passcode. Inspectors first create a profile with only their first and last name, then see **Robots only**. They can find a team, view its robot pictures and take or upload more pictures. Each upload records the inspector's real name and nickname; event leadership can review **QR inspection upload history** on the team's robot page. This does not grant regular event membership, nominations, matches or administrative access. The QR-only page has a Light/Dark mode option and moves teams with any saved robot picture to **Completed**, where more pictures can still be added. Passcode-based inspection keeps its normal view. Existing printed event QR codes continue to work.
 
 ## Staff submission QR code
 
