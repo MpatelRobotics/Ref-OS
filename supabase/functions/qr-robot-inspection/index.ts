@@ -60,11 +60,25 @@ Deno.serve(async req=>{
    const signed=frontPaths.length?await db.storage.from('robot-photos').createSignedUrls(frontPaths,3600):{data:[],error:null};
    const frontUrls=new Map((signed.data||[]).filter(p=>p.signedUrl).map(p=>[p.path,p.signedUrl]));
    const previews=roster.map(({frontPath,...team})=>({...team,frontPhotoUrl:frontUrls.get(frontPath)||null}));
-   return reply({event,profile:{fullName:profile.full_name,nickname:profile.nickname,phone:profile.phone},teams:previews,canUpload,sessionId,stage,divisionId,eliminationDivisions,hasEliminations:eliminationDivisions.length>0,required:config.robot_photo_requirements?.required,program:config.competition_program?.program});
+   return reply({event,profile:{fullName:profile.full_name,nickname:profile.nickname,phone:profile.phone},teams:previews,canUpload,sessionId,stage,divisionId,eliminationDivisions,hasEliminations:eliminationDivisions.length>0,required:config.robot_photo_requirements?.required,photoDisplay:config.robot_photo_requirements,program:config.competition_program?.program});
   }
   const number=String(body.team||'').trim().toUpperCase();
   const {data:team,error:teamError}=await db.from('teams').select('number,name,photo_paths').eq('event_id',eventId).eq('number',number).maybeSingle();if(teamError)throw teamError;if(!team)return reply({error:'Choose a team in this event.'},400);
   if(stage==='elimination'&&!selectedTeams.has(number))return reply({error:'This team has no elimination match in the selected division.'},400);
+
+  if(['reference','set-reference'].includes(body.action)){
+   if(stage!=='regular')return reply({error:'Configuration notes belong to regular inspection.'},400);
+   if(body.action==='set-reference'){
+    if(!canUpload)return reply({error:'This role or league session is read-only.'},403);
+    if(typeof body.flags?.zipTieWall!=='boolean'||typeof body.flags?.multiConfiguration!=='boolean'||!Number.isSafeInteger(body.version)||body.version<0)return reply({error:'Choose valid configuration options.'},400);
+    const {data,error}=await db.rpc('save_qr_inspection_reference',{p_event:eventId,p_team:number,p_user:user,p_session:sessionId,p_zip:body.flags.zipTieWall,p_multi:body.flags.multiConfiguration,p_version:body.version});if(error)throw error;
+    return reply({row:data});
+   }
+   let query=db.from('event_operations').select('id,version,payload').eq('event_id',eventId).eq('kind','robot-change').eq('division_id',0).contains('payload',{recordType:'robot-reference',team:number});
+   query=sessionId?query.eq('session_id',sessionId):query.is('session_id',null);
+   const {data,error}=await query.maybeSingle();if(error)throw error;
+   return reply({row:data?{id:data.id,version:data.version,payload:{zipTieWall:data.payload?.zipTieWall===true,multiConfiguration:data.payload?.multiConfiguration===true}}:null});
+  }
   const prefix=`${eventId}/team/${number}/${sessionId?`s-${sessionId}/`:''}${anglePrefix}`;
   if(body.action==='team'){
    const paths=(team.photo_paths||[]).filter((p:string)=>p.startsWith(prefix)&&/^(front|back|side|top|tag|lexan|other)-[^/]+\.(webp|jpg|jpeg)$/i.test(p.slice(prefix.length)));

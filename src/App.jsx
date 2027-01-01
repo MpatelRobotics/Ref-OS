@@ -94,7 +94,7 @@ import { createDivisionApi } from "./divisionApi.js";
 import * as outbox from "./outbox";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { APP_VERSION } from "./appVersion";
-import { ROBOT_PHOTO_SLOTS, normalizeRequiredRobotPhotos, robotPhotoSlots } from "./robotPhotoRequirements";
+import { ROBOT_PHOTO_SLOTS, normalizeRequiredRobotPhotos, normalizeRobotPhotoDisplay, robotPhotoSlots } from "./robotPhotoRequirements";
 import { compressRobotPhoto } from "./photoCompression";
 import * as photoCache from "./photoCache";
 import CommandCenter from "./components/CommandCenter.jsx";
@@ -3102,7 +3102,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
   // Only the parts the Admin changed are written. Teams, matches, rankings, violations,
   // alliances, nominations, and access credentials are never touched.
   // Event setup: persist program, location, timezone, branding, and field preferences.
-  const saveEventSettings = async ({ scheduleAccess, signatureEvent, divisions: nextDivisions, setup, timezone, location, name, branding, fieldNames: nextFieldNames, requiredRobotPhotos: nextPhotoRequirements, fieldCount: nextFieldCount }) => {
+  const saveEventSettings = async ({ scheduleAccess, signatureEvent, divisions: nextDivisions, setup, timezone, location, name, branding, fieldNames: nextFieldNames, requiredRobotPhotos: nextPhotoRequirements, robotPhotoDisplay: nextPhotoDisplay, fieldCount: nextFieldCount }) => {
     if (!adminUnlocked) throw new Error("Only this event's Admin can change event settings.");
     if(setup?.competitionProgram&&eventSettings?.vex_event?.value?.code)assertEventCodeProgram(eventSettings.vex_event.value.code,setup.competitionProgram);
     if (signatureEvent != null && !isDeveloper) throw new Error("Developer access required.");
@@ -3137,8 +3137,8 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
         rememberSettingWrite(savedBranding);
         setEventSettings((cur) => ({ ...cur, event_branding: savedBranding }));
       }
-      if (nextPhotoRequirements !== null && nextPhotoRequirements !== undefined) {
-        const savedPhotos = await api.upsertEventSetting(eventId, "robot_photo_requirements", {required:normalizeRequiredRobotPhotos(nextPhotoRequirements)}, meName);
+      if (nextPhotoRequirements != null || nextPhotoDisplay != null) {
+        const savedPhotos = await api.upsertEventSetting(eventId, "robot_photo_requirements", {...(eventSettings?.robot_photo_requirements?.value||{}),required:normalizeRequiredRobotPhotos(nextPhotoRequirements??requiredRobotPhotos),...normalizeRobotPhotoDisplay(nextPhotoDisplay??eventSettings?.robot_photo_requirements?.value)}, meName);
         rememberSettingWrite(savedPhotos);
         setEventSettings(cur=>({...cur,robot_photo_requirements:savedPhotos}));
       }
@@ -4973,7 +4973,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
             onAddField={addFieldLog} onRemoveField={removeFieldLog} meName={meName} canDelete={adminUnlocked}
             onLogTeam={highlanderDemoLocked ? undefined : (n) => { const m = matches[openMatch]; setLogFor(n); setLogMatch(m ? { phase: m.phase, num: m.num } : null); }} onOpenPhoto={setLightbox} onDeleteViolation={deleteViolation} onEditViolation={setEditing} canManageViolation={(v) => !highlanderDemoLocked && (adminUnlocked || !!currentUserId && v.byUserId === currentUserId)} emcee={isEmcee} />
         ) : openRobot ? (
-          <RobotDetail isAIR={isAIR} key={`${eventId}:${leagueSessionId || ""}:${openRobot}`} eventId={eventId} sessionId={leagueSessionId} onReferenceSaved={row=>setRobotStartRows(current=>[...current.filter(item=>item.id!==row.id),row])} meName={meName} canEditAttendance={!isJudge&&!isEmcee&&!highlanderDemoLocked} requiredRobotPhotos={requiredRobotPhotos} isIQ={isIQ&&!isAIR} team={inspectionTeam(teams.find((t) => t.number === openRobot), robotStage, divisionId)} elimination={robotStage === "elimination"} onAddPhoto={(number,data,angle)=>addRobotPhoto(number,data,inspectionAngle(angle,robotStage,divisionId))} onRemovePhoto={removeRobotPhoto} onRemovePendingPhoto={removePendingRobotPhoto} onOpenPhoto={setLightbox} canTakePhotos={!isEmcee} canDeletePhotos={!isInspection && !isEmcee} />
+          <RobotDetail isAIR={isAIR} key={`${eventId}:${leagueSessionId || ""}:${openRobot}`} eventId={eventId} sessionId={leagueSessionId} onReferenceSaved={row=>setRobotStartRows(current=>[...current.filter(item=>item.id!==row.id),row])} meName={meName} canEditAttendance={!isJudge&&!isEmcee&&!highlanderDemoLocked} requiredRobotPhotos={requiredRobotPhotos} photoDisplay={eventSettings?.robot_photo_requirements?.value} isIQ={isIQ&&!isAIR} team={inspectionTeam(teams.find((t) => t.number === openRobot), robotStage, divisionId)} elimination={robotStage === "elimination"} onAddPhoto={(number,data,angle)=>addRobotPhoto(number,data,inspectionAngle(angle,robotStage,divisionId))} onRemovePhoto={removeRobotPhoto} onRemovePendingPhoto={removePendingRobotPhoto} onOpenPhoto={setLightbox} canTakePhotos={!isEmcee} canDeletePhotos={!isInspection && !isEmcee} />
         ) : view === "skills-queue" && !isInspection && !isJudge && !isEmcee ? (
           <SkillsQueue eventTimezone={eventSettings?.event_timezone?.value?.zone||Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC"} displayOnly={new URLSearchParams(window.location.search).get("skillsDisplay")==="1"} members={eventMembers} onRefreshMembers={adminUnlocked?loadEventMembers:undefined} key={eventId} eventId={eventId} eventName={event?.name || "Current event"} meName={meName} canManage={adminUnlocked}/>
         ) : view === "lost-found" ? (
@@ -4986,7 +4986,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
             <IQMatches program={competitionProgram} key={`iq-matches-${eventId}-${leagueSessionId || ""}`} target={`${event?.name || "Event"}${league ? " · " + league.sessionName(leagueSessionId) : ""}`} finals={iqPhase === "final"} tiebreaks={iqTiebreaks} onSaveTiebreak={saveIqTiebreak} matches={matches} teams={teams} query={query} setQuery={setQuery} onOpen={openMatchFromList} canEdit={adminUnlocked} onImport={importIQRows} onCreateFinals={importIQRows} renderMatches={rows=><MatchList isAIR={isAIR} zipTiePhotos={zipTiePhotos} isIQ fixedTab={iqPhase} remembered={matchListState} matches={Object.fromEntries(rows.map(row=>[row.id,row]))} teamName={teamNameMap} teamRank={teamRankMap} viols={viols.filter(v => !league || (v.sessionId || league.legacySessionId) === leagueSessionId)} fieldLog={fieldLog} query={query} setQuery={setQuery} onOpen={openMatchFromList} canAdd={false} emcee={isEmcee} fieldNames={fieldNames} />} parseCSV={parseCSV} />
           </> : <MatchList isAIR={isAIR} zipTiePhotos={zipTiePhotos} remembered={matchListState} tmTimes={eventSettings?.tm_match_times?.value?.rows||[]} eventTimezone={eventSettings?.event_timezone?.value?.zone||'UTC'} tmActivity={eventSettings?.tm_field_activity?.value} matches={matches} teamName={teamNameMap} teamRank={teamRankMap} viols={viols.filter(v => !league || (v.sessionId || league.legacySessionId) === leagueSessionId)} fieldLog={fieldLog} query={query} setQuery={setQuery} onOpen={openMatchFromList} canAdd={adminUnlocked && !highlanderDemoLocked} onAddMatch={() => requireAdmin(() => setAddMatchOpen(true))} emcee={isEmcee} fieldNames={fieldNames} />
         ) : view === "robots" ? (
-          <React.Suspense fallback={<p>Opening Robots...</p>}><SimplifiedRobots key={`${eventId}:${leagueSessionId||''}:${divisionId}`} embedded eventId={eventId} initialDivision={divisionId} workingSessionId={leagueSessionId||null} signedInProfile={{fullName:meFullName||meName,nickname:meName||meFullName,phone:mePhone||''}} allowUpload={!isJudge&&!isEmcee&&!highlanderDemoLocked}/></React.Suspense>
+          <React.Suspense fallback={<p>Opening Robots...</p>}><SimplifiedRobots photoSettings={eventSettings?.robot_photo_requirements?.value} key={`${eventId}:${leagueSessionId||''}:${divisionId}`} embedded eventId={eventId} initialDivision={divisionId} workingSessionId={leagueSessionId||null} signedInProfile={{fullName:meFullName||meName,nickname:meName||meFullName,phone:mePhone||''}} allowUpload={!isJudge&&!isEmcee&&!highlanderDemoLocked}/></React.Suspense>
         ) : view === "judging" ? (
           <>
           {!isAIR && <ExcellenceEligibility teams={teams} skills={eventSettings?.skills_rankings?.value?.rows||[]}/>}
@@ -5314,7 +5314,7 @@ const row = await targetApi.upsertEventSetting(eventId, 'tm_field_activity', com
       {showEventManagement && adminUnlocked && <EventManagementModal event={event} eventId={eventId} brand={brand} roleLabel={myRole} isProtected={eventProtected}
         onArchive={archiveCurrentEvent}
         onClose={() => commandCenterChildOpen ? returnToCommandCenter() : setShowEventManagement(false)} />}
-      {showEventSettings && adminUnlocked && <EventSettingsModal scheduleAccess={eventSettings?.public_schedule_access?.value?.enabled !== false} isDeveloper={isDeveloper} signatureEvent={eventSettings?.signature_event?.value?.enabled === true} divisions={divisionCatalog} divisionId={divisionId} savedLocation={eventSettings?.event_location?.value} importedLocation={eventSettings?.vex_event?.value} competitionProgram={competitionProgram} eventTimezone={eventSettings?.event_timezone?.value?.zone||''} fieldCount={configuredFieldCount} scheduleFields={scheduleFields} event={event} brand={brand} fieldNames={fieldNames} requiredRobotPhotos={requiredRobotPhotos}
+      {showEventSettings && adminUnlocked && <EventSettingsModal scheduleAccess={eventSettings?.public_schedule_access?.value?.enabled !== false} isDeveloper={isDeveloper} signatureEvent={eventSettings?.signature_event?.value?.enabled === true} divisions={divisionCatalog} divisionId={divisionId} savedLocation={eventSettings?.event_location?.value} importedLocation={eventSettings?.vex_event?.value} competitionProgram={competitionProgram} eventTimezone={eventSettings?.event_timezone?.value?.zone||''} fieldCount={configuredFieldCount} scheduleFields={scheduleFields} event={event} brand={brand} fieldNames={fieldNames} requiredRobotPhotos={requiredRobotPhotos} robotPhotoDisplay={eventSettings?.robot_photo_requirements?.value}
         eventFormat={league || event?.format === "league" ? "league" : "tournament"}
         canConvertToLeague={!league && !isHighlander && event?.format !== "league"}
         onConvertToLeague={() => setShowConvertLeague(true)}
@@ -7269,7 +7269,7 @@ function LeagueEarlierRobotPhotos({ team, league, onOpenPhoto }) {
 }
 
 // Robot reference: manage required angles, extra photos, and inspection follow-ups.
-function RobotDetail({ isAIR=false, elimination = false, eventId, sessionId, onReferenceSaved, meName, canEditAttendance = false, requiredRobotPhotos, isIQ = false, team, onAddPhoto, onRemovePhoto, onRemovePendingPhoto, onOpenPhoto, canTakePhotos = true, canDeletePhotos = true }) {
+function RobotDetail({ isAIR=false, elimination = false, eventId, sessionId, onReferenceSaved, meName, canEditAttendance = false, requiredRobotPhotos, photoDisplay, isIQ = false, team, onAddPhoto, onRemovePhoto, onRemovePendingPhoto, onOpenPhoto, canTakePhotos = true, canDeletePhotos = true }) {
   const league = useContext(LeagueUiContext);
   const [busy, setBusy] = useState(false);
   const [captureAngle, setCaptureAngle] = useState("");
@@ -7277,7 +7277,8 @@ function RobotDetail({ isAIR=false, elimination = false, eventId, sessionId, onR
   const [sequenceSlots, setSequenceSlots] = useState([]);
   const fileRef = useRef(null);
   if (!team) return <Empty title="Team not found" sub="" />;
-  const photoSlots = sequenceIndex >= 0 && sequenceSlots.length ? sequenceSlots : robotPhotoSlots(requiredRobotPhotos,isIQ);
+  const display=normalizeRobotPhotoDisplay(photoDisplay);
+  const photoSlots = sequenceIndex >= 0 && sequenceSlots.length ? sequenceSlots : robotPhotoSlots(requiredRobotPhotos,isIQ).filter(slot=>(slot.required||display.showOptionalViews)&&(slot.key!=='ziptie'||display.showZipTie)&&(slot.key!=='configuration'||display.showConfigurations));
   const requiredCount = photoSlots.filter(slot=>slot.required).length;
   const photos = team.photoKeys || [];
   const sampleSources = [...new Map(photos.map(sampleRobotPhoto).filter(Boolean).map(photo=>[photo.credit,photo])).values()];
@@ -7345,7 +7346,7 @@ function RobotDetail({ isAIR=false, elimination = false, eventId, sessionId, onR
         {canTakePhotos && <button type="button" onClick={beginSequence} disabled={busy} className="mt-3 w-full rounded-lg bg-[#D7212B] px-3 py-3 text-base font-bold text-white disabled:bg-slate-400"><Camera size={18} className="inline mr-1.5"/>Take pictures in order</button>}
       </div>
       <QrRobotPhotoCredits eventId={eventId} team={team.number}/>
-      {!elimination && !isAIR && <RobotReferenceOptions onSaved={onReferenceSaved} eventId={eventId} sessionId={sessionId} team={team.number} meName={meName} canEdit={canEditAttendance}/>}
+      {!elimination && !isAIR && <RobotReferenceOptions onSaved={onReferenceSaved} eventId={eventId} sessionId={sessionId} team={team.number} meName={meName} canEdit={canEditAttendance} showZipTie={display.showZipTie} showConfigurations={display.showConfigurations}/>}
       {league&&<LeagueRobotAttendance key={`${league.session.id}:${team.number}`} eventId={league.eventId} sessionId={league.session.id} sessionName={league.session.name} team={team.number} meName={meName} canEdit={canEditAttendance}/>}
       {canTakePhotos && <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; add(file); }} />}
       {canTakePhotos && sequenceIndex >= 0 && createPortal(

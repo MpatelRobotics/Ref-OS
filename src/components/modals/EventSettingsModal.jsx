@@ -6,7 +6,7 @@ import { eventDirectoryLocation, eventLocationError } from '../../eventStateGrou
 import CountryTimezoneSelect from "../CountryTimezoneSelect.jsx";
 import EventProgramChoice from "../EventProgramChoice.jsx";
 import React, { useEffect, useMemo, useState, useRef } from "react";
-import { ROBOT_PHOTO_SLOTS, normalizeRequiredRobotPhotos } from "../../robotPhotoRequirements";
+import { ROBOT_PHOTO_SLOTS, normalizeRequiredRobotPhotos, normalizeRobotPhotoDisplay } from "../../robotPhotoRequirements";
 import { CalendarDays, ImageOff, MapPin, Palette, RotateCcw, Save, Settings, X } from "lucide-react";
 import { HEX_COLOR_RE, isHttpUrl, normalizeHexColor } from "../../eventProfiles.js";
 
@@ -29,7 +29,7 @@ function FieldError({ children }) {
   return <p className="mt-1 text-xs font-semibold text-red-700 dark:text-red-300">{children}</p>;
 }
 
-export default function EventSettingsModal({ isDeveloper = false, signatureEvent = false, scheduleAccess = true, divisions = [], divisionId = 0, event, brand, eventTimezone = "", savedLocation, importedLocation, fieldNames = {}, requiredRobotPhotos, onSave, onClose, eventFormat = "tournament", competitionProgram = "v5", fieldCount, scheduleFields = [], canConvertToLeague = false, onConvertToLeague }) {
+export default function EventSettingsModal({ isDeveloper = false, signatureEvent = false, scheduleAccess = true, divisions = [], divisionId = 0, event, brand, eventTimezone = "", savedLocation, importedLocation, fieldNames = {}, requiredRobotPhotos, robotPhotoDisplay, onSave, onClose, eventFormat = "tournament", competitionProgram = "v5", fieldCount, scheduleFields = [], canConvertToLeague = false, onConvertToLeague }) {
   const [scheduleDraft,setScheduleDraft] = useState(scheduleAccess);
   const scheduleEdited = useRef(false);
   useEffect(()=>{if(!scheduleEdited.current)setScheduleDraft(scheduleAccess);},[scheduleAccess]);
@@ -57,6 +57,8 @@ export default function EventSettingsModal({ isDeveloper = false, signatureEvent
   const [divisionDraft,setDivisionDraft] = useState(initialDivisions);
 
   const visibleFields = FIELD_KEYS.slice(0,count);
+  const [photoDisplay,setPhotoDisplay]=useState(()=>normalizeRobotPhotoDisplay(robotPhotoDisplay));
+  const initialPhotoDisplay=normalizeRobotPhotoDisplay(robotPhotoDisplay);
   const [photoRequirements, setPhotoRequirements] = useState(()=>normalizeRequiredRobotPhotos(requiredRobotPhotos));
   const initialPhotoRequirements = normalizeRequiredRobotPhotos(requiredRobotPhotos);
   const initial = useMemo(() => ({
@@ -191,6 +193,7 @@ export default function EventSettingsModal({ isDeveloper = false, signatureEvent
         fieldCount: count !== initialCount ? count : null,
         fieldNames: fieldsChanged ? cleanedFields : null,
         requiredRobotPhotos: photoRequirementsChanged ? photoRequirements : null,
+        robotPhotoDisplay:Object.keys(photoDisplay).some(key=>photoDisplay[key]!==initialPhotoDisplay[key])?photoDisplay:null,
       });
     } catch (error) {
       setSaveError(error?.message || "Could not save event settings.");
@@ -335,6 +338,7 @@ export default function EventSettingsModal({ isDeveloper = false, signatureEvent
             <legend className="text-sm font-bold">Required robot pictures</legend>
             <p className="text-sm text-slate-600 dark:text-slate-300">Choose the required views for this event. Unchecked views do not affect completion. This applies to all League sessions and does not delete saved pictures or certify inspection.</p>
             {ROBOT_PHOTO_SLOTS.map(slot=><label key={slot.key} className="flex min-h-[44px] items-center gap-3 rounded-lg border border-slate-200 dark:border-slate-700 px-3"><input type="checkbox" disabled={saving} checked={photoRequirements.includes(slot.key)} onChange={e=>setPhotoRequirements(old=>normalizeRequiredRobotPhotos(e.target.checked?[...old,slot.key]:old.filter(key=>key!==slot.key)))}/>{slot.label}</label>)}
+            <div className="space-y-2 border-t pt-3"><p className="text-sm font-bold">Robot photo display</p>{[['showOptionalViews','Show optional photo views'],['showZipTie','Show zip tie / wall-start toggle'],['showConfigurations','Show configuration / add-on toggle']].map(([key,label])=><label key={key} className="flex min-h-11 items-center gap-3 rounded-lg border px-3"><input type="checkbox" disabled={saving} checked={photoDisplay[key]} onChange={e=>setPhotoDisplay(current=>({...current,[key]:e.target.checked}))}/>{label}</label>)}<p className="text-xs text-slate-500">Required views stay visible. Add additional pictures stays available. Hiding controls does not delete saved pictures or clear existing configuration notes.</p></div>
             {!photoRequirements.length && <p className="text-sm">No robot pictures will be required. Volunteers can still take optional pictures.</p>}
           </fieldset>
           <div className="flex items-center gap-2 text-xs text-slate-400"><Palette size={13} /> Settings apply to this event only.</div>
