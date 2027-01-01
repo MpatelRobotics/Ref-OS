@@ -37,8 +37,9 @@ Deno.serve(async req=>{
   const {data:settings,error:settingsError}=await db.from('event_settings').select('key,value').eq('event_id',eventId).in('key',['robot_photo_requirements','competition_program','robot_photo_generation']);if(settingsError)throw settingsError;
   const config=Object.fromEntries((settings||[]).map(s=>[s.key,s.value]));
   if(['load','register'].includes(body.action)){
-   const {data:teams,error}=await db.from('teams').select('number,name,organization').eq('event_id',eventId).order('number');if(error)throw error;
-   return reply({event,profile:{fullName:profile.full_name,nickname:profile.nickname,phone:profile.phone},teams,sessionId,required:config.robot_photo_requirements?.required,program:config.competition_program?.program});
+   const {data:teams,error}=await db.from('teams').select('number,name,organization,photo_paths').eq('event_id',eventId).order('number');if(error)throw error;
+   const roster=(teams||[]).map(t=>{const prefix=`${eventId}/team/${t.number}/${sessionId?`s-${sessionId}/`:''}`;const photoCount=(t.photo_paths||[]).filter((p:string)=>p.startsWith(prefix)&&/^(front|back|side|top|tag|lexan|other)-[^/]+\.(webp|jpg|jpeg)$/i.test(p.slice(prefix.length))).length;return {number:t.number,name:t.name,organization:t.organization,photoCount};});
+   return reply({event,profile:{fullName:profile.full_name,nickname:profile.nickname,phone:profile.phone},teams:roster,sessionId,required:config.robot_photo_requirements?.required,program:config.competition_program?.program});
   }
   const number=String(body.team||'').trim().toUpperCase();
   const {data:team,error:teamError}=await db.from('teams').select('number,name,photo_paths').eq('event_id',eventId).eq('number',number).maybeSingle();if(teamError)throw teamError;if(!team)return reply({error:'Choose a team in this event.'},400);
