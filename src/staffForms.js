@@ -14,7 +14,7 @@ export async function buildStaffQrPdf({url,eventName}){
  text('REF-OS',740,30,true);text('Event staff submissions',704,22,true);
  const words=String(eventName).split(/\s+/);let lines=[''];for(const word of words){const i=lines.length-1;if((lines[i]+' '+word).length>65)lines.push(word);else lines[i]+=(lines[i]?' ':'')+word;}lines.slice(0,3).forEach((line,i)=>text(line,670-i*18,14));
  page.drawImage(image,{x:136,y:285,width:340,height:340});
- ['Scan with your phone camera. No REF-OS profile required.','Sportsmanship Award | Energy Award | Field note to judges','Enter your name and volunteer position on the form.','Your submission session signs out automatically after 20 minutes.','Valid for all divisions. Share with event volunteers.','QR stays valid until event leadership replaces or disables it.'].forEach((line,i)=>text(line,252-i*26,12));
+ ['Scan with your phone camera. No REF-OS profile required.','Sportsmanship Award | Energy Award | Field note to judges','Enter your name and volunteer position on the form.','No automatic time limit. Sign out when finished.','Valid for all divisions. Share with event volunteers.','QR stays valid until event leadership replaces or disables it.'].forEach((line,i)=>text(line,252-i*26,12));
  pdf.setTitle('REF-OS staff submission QR');return pdf.save();
 }
 

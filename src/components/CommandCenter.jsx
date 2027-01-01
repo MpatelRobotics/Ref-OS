@@ -161,7 +161,7 @@ export default function CommandCenter({ vexEventCode, extraTools, readinessTools
       {group==='volunteers'&&<>
         {action(onRoleCodes,'Manage access codes',KeyRound,'Set or change the codes used by event volunteers.')}
         {action(onEventQr,'Event sign-in QR / PDF',Download,'Print a QR that opens this event in REF-OS for volunteer onboarding.')}
-        {action(onStaffForms,'Staff submission QR / PDF',Download,'Nominations and field notes without profile creation; 20-minute sessions.')}
+        {action(onStaffForms,'Staff submission QR / PDF',Download,'Nominations and field notes without profile creation or a session time limit.')}
         {volunteerStatus}
         {onResetVolunteerSignIns&&<section className="rounded-xl border border-red-200 dark:border-red-900 p-4"><h3 className="font-bold">Reset volunteer sign-ins</h3><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Require volunteers to enter their profile again. Saved event data is kept.</p><button onClick={()=>{if(confirm("Sign out every volunteer and require everyone to enter their nickname, first name, and last name again? Teams, matches, violations, pictures, and event data will not be deleted."))onResetVolunteerSignIns();}} className={tool+' mt-3 text-red-700 dark:text-red-300'}><Users size={18}/>Reset Volunteer Sign Ins</button></section>}
       </>}

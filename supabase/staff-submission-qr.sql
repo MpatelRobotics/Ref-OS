@@ -20,7 +20,7 @@ alter table public.staff_submission_links alter column expires_at set default 'i
 update public.staff_submission_links set expires_at='infinity'::timestamptz,division_id=0 where revoked_at is null;
 create table if not exists public.staff_submission_sessions(
  id uuid primary key,link_id uuid not null references public.staff_submission_links(id) on delete cascade,user_id uuid not null references auth.users(id) on delete cascade,
- created_at timestamptz not null default now(),expires_at timestamptz not null default now()+interval '20 minutes',closed_at timestamptz
+ created_at timestamptz not null default now(),expires_at timestamptz not null default 'infinity'::timestamptz,closed_at timestamptz
 );
 create table if not exists public.staff_submission_receipts(
  id uuid primary key,guest_session uuid not null references public.staff_submission_sessions(id) on delete cascade,kind text not null,payload jsonb not null,created_at timestamptz not null default now()
@@ -75,13 +75,13 @@ begin
  if l.display_cipher is null then update public.staff_submission_links set display_cipher=extensions.pgp_sym_encrypt(p_token,public.staff_submission_display_key()) where id=l.id and display_cipher is null;end if;
  select * into s from public.staff_submission_sessions where id=p_id for update;
  if found then
-  if s.user_id<>auth.uid() or s.link_id<>l.id or s.closed_at is not null or s.expires_at<=now() then raise exception 'Staff session ended. Scan the QR code again.';end if;
+  if s.user_id<>auth.uid() or s.link_id<>l.id or s.closed_at is not null then raise exception 'Staff session ended. Scan the QR code again.';end if;
  else
   perform pg_advisory_xact_lock(hashtextextended(auth.uid()::text,1));
   if (select count(*) from public.staff_submission_sessions where user_id=auth.uid() and created_at>now()-interval '1 hour')>=10 then raise exception 'Too many staff sessions. Try again later.';end if;
   insert into public.staff_submission_sessions(id,link_id,user_id) values(p_id,l.id,auth.uid()) returning * into s;
  end if;
- return jsonb_build_object('id',s.id,'eventName',label,'expiresAt',s.expires_at,'teams',coalesce((select jsonb_agg(jsonb_build_object('number',number,'name',name,'organization',organization) order by number) from public.teams where event_id=l.event_id),'[]'::jsonb));
+ return jsonb_build_object('id',s.id,'eventName',label,'expiresAt',null,'teams',coalesce((select jsonb_agg(jsonb_build_object('number',number,'name',name,'organization',organization) order by number) from public.teams where event_id=l.event_id),'[]'::jsonb));
 end $$;
 create or replace function public.close_staff_submission_session(p_id uuid) returns void language plpgsql security definer set search_path=public,pg_temp as $$
 begin update public.staff_submission_sessions set closed_at=now() where id=p_id and user_id=auth.uid() and closed_at is null;end $$;
@@ -89,7 +89,7 @@ create or replace function public.submit_staff_form(p_session uuid,p_id uuid,p_k
 declare s public.staff_submission_sessions;l public.staff_submission_links;r public.staff_submission_receipts;t public.teams;person text;position text;team_number text;note text;context text;match_ref text;sentiment text;details jsonb;
 begin
  select * into s from public.staff_submission_sessions where id=p_session and user_id=auth.uid() for update;
- if not found or s.closed_at is not null or s.expires_at<=now() then raise exception 'Staff session ended. Scan the QR code again.' using errcode='42501';end if;
+ if not found or s.closed_at is not null then raise exception 'Staff session ended. Scan the QR code again.' using errcode='42501';end if;
  select * into l from public.staff_submission_links where id=s.link_id and revoked_at is null and expires_at>now() for share;
  if not found or not exists(select 1 from public.events where id=l.event_id and archived_at is null) then raise exception 'Staff QR code is no longer available' using errcode='42501';end if;
  if p_id is null or p_kind is null or p_kind not in ('sportsmanship','energy','field_note') or jsonb_typeof(p_form) is distinct from 'object' or octet_length(p_form::text)>14000 then raise exception 'Choose a supported staff form';end if;

@@ -174,7 +174,7 @@ Staff without normal event access can scan it with a phone camera to submit:
 - Energy Award nominations.
 - Field Notes to Judges.
 
-No volunteer profile is required. Each form requires the submitter's name and volunteer position. Entries appear in the event's Nominations tab with that attribution; field notes remain private to authorized judging leadership. Staff submission sessions automatically sign out after **20 minutes**, including server enforcement. A page refresh does not restart that timer.
+No volunteer profile is required. Each form requires the submitter's name and volunteer position. Entries appear in the event's Nominations tab with that attribution; field notes remain private to authorized judging leadership. Staff submission sessions have **no automatic time limit**. Staff can sign out when finished. Existing printed QR codes continue to work; replacing or disabling a code still blocks further submissions through it.
 
 ## League events
 
