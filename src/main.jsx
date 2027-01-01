@@ -3,11 +3,12 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 // Entry routing: lazy-load the main app, Judging Portal, or judge login based on the URL.
 const App=React.lazy(()=>import('./App.jsx'));
+const QrInspectionEntry=React.lazy(()=>import('./components/QrInspectionEntry.jsx'));
 const StaffSubmissionPage=React.lazy(()=>import('./components/StaffSubmissionPage.jsx'));
 const JudgingConnector=React.lazy(()=>import('./components/JudgingConnector.jsx'));
 const MainJudgeLogin=React.lazy(()=>import('./components/MainJudgeLogin.jsx'));
 const params=new URLSearchParams(window.location.search);
-const Root=params.get('staff')==='1'?StaffSubmissionPage:params.get('app')==='judging'?JudgingConnector:params.get('page')==='judge'?MainJudgeLogin:App;
+const Root=params.get('qrInspection')==='1'?QrInspectionEntry:params.get('staff')==='1'?StaffSubmissionPage:params.get('app')==='judging'?JudgingConnector:params.get('page')==='judge'?MainJudgeLogin:App;
 import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import UpdateBanner from "./components/UpdateBanner.jsx";
 import "./index.css";

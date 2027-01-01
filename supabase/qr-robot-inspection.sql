@@ -28,14 +28,18 @@ using (public.has_event_role(event_id,array['admin']));
 -- photo reference are saved together; a reset during upload rejects the commit.
 create or replace function public.commit_qr_inspection_photo(p_id uuid,p_event uuid,p_team text,p_user uuid,p_session uuid,p_angle text,p_path text,p_generation text)
 returns void language plpgsql security definer set search_path=public,pg_temp as $$
-declare profile public.qr_inspection_profiles; generation text; expected text; prior public.qr_inspection_uploads;
+declare profile public.qr_inspection_profiles; generation text; expected text; prior public.qr_inspection_uploads; division integer;
 begin
  select * into profile from qr_inspection_profiles where event_id=p_event and user_id=p_user and closed_at is null for update;
  if not found then raise exception 'Create your inspection profile before uploading.';end if;
  if not exists(select 1 from events where id=p_event and archived_at is null) then raise exception 'Event unavailable';end if;
- if p_angle not in ('front','back','side','top','tag','lexan','other') then raise exception 'Invalid robot view';end if;
+ if p_angle is null or (p_angle not in ('front','back','side','top','tag','lexan','other') and p_angle !~ '^elim_d[0-9]+_(front|back|side|top|tag|lexan|other)$') then raise exception 'Invalid robot view';end if;
  if p_session is not null and not exists(select 1 from league_sessions where id=p_session and event_id=p_event and status='active') then raise exception 'The active league session changed. Refresh before uploading.';end if;
  if p_session is null and exists(select 1 from events where id=p_event and event_format='league') then raise exception 'Choose the active league session.';end if;
+ if p_angle like 'elim_d%' then
+  division:=substring(p_angle from '^elim_d([0-9]+)_')::integer;
+  if not exists(select 1 from matches m where m.event_id=p_event and coalesce(m.division_id,0)=division and m.session_id is not distinct from p_session and m.phase in ('r16','qf','sf','final') and (p_team=any(m.red) or p_team=any(m.blue))) then raise exception 'Team has no elimination match in this division.';end if;
+ end if;
  expected:=p_event::text||'/team/'||p_team||'/'||case when p_session is null then '' else 's-'||p_session::text||'/' end||p_angle||'-'||p_id::text;
  if p_path not in (expected||'.webp',expected||'.jpg') then raise exception 'Invalid photo path';end if;
  select * into prior from qr_inspection_uploads where id=p_id;

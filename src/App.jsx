@@ -4986,6 +4986,7 @@ function DivisionTracker({ view, setView, divisionId=0, divisionCatalog=[], divi
           </> : <MatchList isAIR={isAIR} zipTiePhotos={zipTiePhotos} remembered={matchListState} tmTimes={eventSettings?.tm_match_times?.value?.rows||[]} eventTimezone={eventSettings?.event_timezone?.value?.zone||'UTC'} tmActivity={eventSettings?.tm_field_activity?.value} matches={matches} teamName={teamNameMap} teamRank={teamRankMap} viols={viols.filter(v => !league || (v.sessionId || league.legacySessionId) === leagueSessionId)} fieldLog={fieldLog} query={query} setQuery={setQuery} onOpen={openMatchFromList} canAdd={adminUnlocked && !highlanderDemoLocked} onAddMatch={() => requireAdmin(() => setAddMatchOpen(true))} emcee={isEmcee} fieldNames={fieldNames} />
         ) : view === "robots" ? (
           <>
+            <a href={`https://www.ref-os.fyi/?event=${eventId}&qrInspection=1`} target="_blank" rel="noopener noreferrer" className="mb-4 inline-flex min-h-11 items-center rounded-lg border px-4 font-semibold">Simplified Inspection</a>
             <div className="mb-4 flex gap-2" role="tablist" aria-label="Robot inspection stages">
               {[["regular","Robots"],["elimination","Elimination Inspection"]].map(([key,label])=><button key={key} role="tab" aria-selected={robotStage===key} onClick={()=>{setRobotStage(key);setQuery("");}} className={`min-h-11 rounded-lg border px-4 font-semibold ${robotStage===key?"bg-slate-900 text-white":"bg-white dark:bg-slate-800"}`}>{label}</button>)}
             </div>

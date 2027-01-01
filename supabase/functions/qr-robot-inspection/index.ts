@@ -34,16 +34,25 @@ Deno.serve(async req=>{
   if(event.format==='league'){
    const {data:session,error}=await db.from('league_sessions').select('id').eq('event_id',eventId).eq('status','active').maybeSingle();if(error)throw error;sessionId=session?.id||null;
   }
+  let eliminationQuery=db.from('matches').select('red,blue,division_id').eq('event_id',eventId).in('phase',['r16','qf','sf','final']);
+  eliminationQuery=sessionId?eliminationQuery.eq('session_id',sessionId):eliminationQuery.is('session_id',null);
+  const {data:eliminationMatches,error:matchError}=await eliminationQuery;if(matchError)throw matchError;
+  const eliminationDivisions=[...new Set((eliminationMatches||[]).map(m=>Number(m.division_id||0)))].sort((a,b)=>a-b).map(id=>({id,name:id?`Division ${id}`:'Main division'}));
+  const stage=body.stage==='elimination'?'elimination':'regular',divisionId=Number(body.divisionId??eliminationDivisions[0]?.id??0);
+  if(!Number.isSafeInteger(divisionId)||divisionId<0||divisionId>2147483647)return reply({error:'Choose a valid division.'},400);
+  const selectedTeams=new Set((eliminationMatches||[]).filter(m=>Number(m.division_id||0)===divisionId).flatMap(m=>[...(m.red||[]),...(m.blue||[])]));
+  const anglePrefix=stage==='elimination'?`elim_d${divisionId}_`:'';
   const {data:settings,error:settingsError}=await db.from('event_settings').select('key,value').eq('event_id',eventId).in('key',['robot_photo_requirements','competition_program','robot_photo_generation']);if(settingsError)throw settingsError;
   const config=Object.fromEntries((settings||[]).map(s=>[s.key,s.value]));
   if(['load','register'].includes(body.action)){
    const {data:teams,error}=await db.from('teams').select('number,name,organization,photo_paths').eq('event_id',eventId).order('number');if(error)throw error;
-   const roster=(teams||[]).map(t=>{const prefix=`${eventId}/team/${t.number}/${sessionId?`s-${sessionId}/`:''}`;const photoCount=(t.photo_paths||[]).filter((p:string)=>p.startsWith(prefix)&&/^(front|back|side|top|tag|lexan|other)-[^/]+\.(webp|jpg|jpeg)$/i.test(p.slice(prefix.length))).length;return {number:t.number,name:t.name,organization:t.organization,photoCount};});
-   return reply({event,profile:{fullName:profile.full_name,nickname:profile.nickname,phone:profile.phone},teams:roster,sessionId,required:config.robot_photo_requirements?.required,program:config.competition_program?.program});
+   const roster=(teams||[]).filter(t=>stage!=='elimination'||selectedTeams.has(t.number)).map(t=>{const prefix=`${eventId}/team/${t.number}/${sessionId?`s-${sessionId}/`:''}${anglePrefix}`;const photoCount=(t.photo_paths||[]).filter((p:string)=>p.startsWith(prefix)&&/^(front|back|side|top|tag|lexan|other)-[^/]+\.(webp|jpg|jpeg)$/i.test(p.slice(prefix.length))).length;return {number:t.number,name:t.name,organization:t.organization,photoCount};});
+   return reply({event,profile:{fullName:profile.full_name,nickname:profile.nickname,phone:profile.phone},teams:roster,sessionId,stage,divisionId,eliminationDivisions,hasEliminations:eliminationDivisions.length>0,required:config.robot_photo_requirements?.required,program:config.competition_program?.program});
   }
   const number=String(body.team||'').trim().toUpperCase();
   const {data:team,error:teamError}=await db.from('teams').select('number,name,photo_paths').eq('event_id',eventId).eq('number',number).maybeSingle();if(teamError)throw teamError;if(!team)return reply({error:'Choose a team in this event.'},400);
-  const prefix=`${eventId}/team/${number}/${sessionId?`s-${sessionId}/`:''}`;
+  if(stage==='elimination'&&!selectedTeams.has(number))return reply({error:'This team has no elimination match in the selected division.'},400);
+  const prefix=`${eventId}/team/${number}/${sessionId?`s-${sessionId}/`:''}${anglePrefix}`;
   if(body.action==='team'){
    const paths=(team.photo_paths||[]).filter((p:string)=>p.startsWith(prefix)&&/^(front|back|side|top|tag|lexan|other)-[^/]+\.(webp|jpg|jpeg)$/i.test(p.slice(prefix.length)));
    const {data:urls,error}=await db.storage.from('robot-photos').createSignedUrls(paths,3600);if(error&&paths.length)throw error;
@@ -59,7 +68,7 @@ Deno.serve(async req=>{
   if(!valid||bytes.length>1572864)return reply({error:'Choose a valid robot picture under 1.5 MB.'},400);
   const uploadId=crypto.randomUUID(),path=`${prefix}${angle}-${uploadId}.${match[1]==='image/webp'?'webp':'jpg'}`;
   const {error:uploadError}=await db.storage.from('robot-photos').upload(path,bytes,{contentType:match[1],upsert:false});if(uploadError)throw uploadError;
-  const {error:commitError}=await db.rpc('commit_qr_inspection_photo',{p_id:uploadId,p_event:eventId,p_team:number,p_user:user,p_session:sessionId,p_angle:angle,p_path:path,p_generation:String(config.robot_photo_generation?.version||'0')});
+  const {error:commitError}=await db.rpc('commit_qr_inspection_photo',{p_id:uploadId,p_event:eventId,p_team:number,p_user:user,p_session:sessionId,p_angle:anglePrefix+angle,p_path:path,p_generation:String(config.robot_photo_generation?.version||'0')});
   if(commitError){await db.storage.from('robot-photos').remove([path]);throw commitError;}
   return reply({ok:true,uploadedBy:profile.full_name});
  }catch(error){return reply({error:error&&typeof error==='object'&&'message' in error?String(error.message):'Could not complete inspection. Try again.'},400);}
